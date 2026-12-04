@@ -1,0 +1,121 @@
+#usda 1.0
+(
+    doc = """SO-101 green cube task, layered on Seeed's vial scene.
+    Seeed's so101_vials_sorting.usda stays untouched: this file loads it as a
+    sublayer, switches off the three vials and the vial rack, and adds a green
+    cube (the object to pick) and a white target pad (where to place it).
+    Launch with config/grasp_config_so101_cube.json and
+    config/domain_randomization_so101_cube.json (see run_so101_cube.bat)."""
+    defaultPrim = "World"
+    metersPerUnit = 1
+    upAxis = "Z"
+    subLayers = [
+        @./so101_vials_sorting.usda@
+    ]
+)
+
+over "World"
+{
+    over "Looks"
+    {
+        def Material "GreenCubeLook"
+        {
+            token outputs:surface.connect = </World/Looks/GreenCubeLook/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.08, 0.62, 0.18)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.55
+                token outputs:surface
+            }
+        }
+
+        def Material "TargetPadLook"
+        {
+            token outputs:surface.connect = </World/Looks/TargetPadLook/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.95, 0.95, 0.92)
+                float inputs:metallic = 0
+                float inputs:roughness = 0.8
+                token outputs:surface
+            }
+        }
+    }
+
+    over "Objects"
+    {
+        over "Vial1" (
+            active = false
+        )
+        {
+        }
+
+        over "Vial2" (
+            active = false
+        )
+        {
+        }
+
+        over "Vial3" (
+            active = false
+        )
+        {
+        }
+
+        def Xform "GreenCube" (
+            prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysxRigidBodyAPI", "PhysicsMassAPI"]
+        )
+        {
+            bool physics:rigidBodyEnabled = 1
+            bool physics:kinematicEnabled = 0
+            float physics:mass = 0.025
+            float physxRigidBody:angularDamping = 2
+            float physxRigidBody:maxLinearVelocity = 2
+            float physxRigidBody:maxContactImpulse = 0.05
+            float physxRigidBody:maxDepenetrationVelocity = 0.25
+            double3 xformOp:translate = (-0.11, 0.2, 0.02)
+            quatd xformOp:orient = (1, 0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+
+            def Cube "collider" (
+                prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "MaterialBindingAPI"]
+            )
+            {
+                double size = 0.03
+                float3[] extent = [(-0.015, -0.015, -0.015), (0.015, 0.015, 0.015)]
+                float physxCollision:contactOffset = 0.0005
+                float physxCollision:restOffset = 0
+                rel material:binding = </World/Looks/GreenCubeLook>
+                rel material:binding:physics = </World/Looks/StationeryPhysics> (
+                    bindMaterialAs = "weakerThanDescendants"
+                )
+            }
+        }
+    }
+
+    over "Environment"
+    {
+        over "VialRack" (
+            active = false
+        )
+        {
+        }
+
+        def Cube "TargetPad" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            double size = 1
+            float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+            rel material:binding = </World/Looks/TargetPadLook>
+            double3 xformOp:translate = (0.16, 0.22, -0.0022)
+            double3 xformOp:scale = (0.08, 0.08, 0.002)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+    }
+}

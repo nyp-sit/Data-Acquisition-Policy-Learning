@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SO-101 VR teleop</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #15181c; color: #e8e8e8; margin: 0; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  button { font-size: 22px; padding: 14px 28px; border-radius: 10px; border: 0; background: #2f7d32; color: #fff; }
+  button:disabled { background: #555; }
+  #status { margin: 14px 0; font-size: 18px; line-height: 1.6; }
+  .ok { color: #7bd88f; } .bad { color: #ff7b72; } .warn { color: #e3b341; }
+  table { border-collapse: collapse; font-size: 16px; margin-top: 10px; }
+  td { padding: 4px 12px 4px 0; vertical-align: top; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  #desk { background: #3b64a8; margin-left: 12px; }
+  #deskhelp { display: none; margin: 10px 0 16px; padding: 10px 14px; border: 1px solid #3b64a8; border-radius: 10px; }
+  #deskstate { font-family: monospace; font-size: 16px; margin-top: 6px; color: #e3b341; }
+  kbd { background: #333; border-radius: 4px; padding: 1px 6px; font-family: monospace; }
+</style>
+</head>
+<body>
+<h1>SO-101 &times; Isaac Sim &mdash; Quest 3 teleoperation</h1>
+<button id="enter" disabled>Checking WebXR&hellip;</button>
+<button id="desk">Desktop test (no headset)</button>
+<div id="deskhelp">
+  <b>Desktop test mode:</b> the keyboard acts as the right controller. Keep this page focused (click it), with the Isaac Sim window beside it.
+  <table>
+    <tr><td><kbd>Space</kbd> (hold)</td><td>Grip: the arm follows the moves below while held</td></tr>
+    <tr><td><kbd>W</kbd> <kbd>S</kbd> / <kbd>A</kbd> <kbd>D</kbd> / <kbd>R</kbd> <kbd>F</kbd></td><td>Move the hand forward/back, left/right, up/down (hold <kbd>Shift</kbd> for slow)</td></tr>
+    <tr><td><kbd>I</kbd> <kbd>K</kbd> / <kbd>J</kbd> <kbd>L</kbd></td><td>Tilt the gripper up/down, roll it left/right</td></tr>
+    <tr><td><kbd>X</kbd> (hold)</td><td>Trigger: close the jaw</td></tr>
+    <tr><td><kbd>1</kbd> / <kbd>2</kbd> (hold 1 s) / <kbd>3</kbd> / <kbd>4</kbd> (hold 1 s)</td><td>A record &middot; B reset &middot; thumbstick precision &middot; left X cancel</td></tr>
+  </table>
+  <div id="deskstate"></div>
+</div>
+<div id="status">
+  <div>Bridge: <span id="ws" class="bad">connecting&hellip;</span></div>
+  <div>Isaac Sim: <span id="sim" class="warn">waiting</span></div>
+  <div>Controller: <span id="ctl">&ndash;</span></div>
+</div>
+<table>
+  <tr><td>Grip (hold)</td><td>Move the arm: the gripper follows your hand. Release to stop and re-position your hand.</td></tr>
+  <tr><td>Trigger</td><td>Close the gripper (release to open).</td></tr>
+  <tr><td>A (press)</td><td>Start / stop recording (saves the episode).</td></tr>
+  <tr><td>B (hold 1 s)</td><td>Reset the scene and randomise the vials.</td></tr>
+  <tr><td>Thumbstick click</td><td>Precision mode on/off (smaller, slower motion).</td></tr>
+  <tr><td>Left X (hold 1 s)</td><td>Cancel (discard) the current episode.</td></tr>
+  <tr><td>Bars in view</td><td>Top: red = recording, green = success, grey = idle, purple = Isaac Sim offline.<br>Bottom: yellow = arm engaged, cyan = engaged in precision mode.</td></tr>
+</table>
+<canvas id="gl" style="display:none"></canvas>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const wsUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+let ws = null;
+let status = { sim_online: false, sim: {}, engaged: false, precision: false };
+let successUntil = 0;
+let lastSuccess = false;
+
+function connect() {
+  ws = new WebSocket(wsUrl);
+  ws.onopen = () => {
+    $("ws").textContent = "connected"; $("ws").className = "ok";
+    ws.send(JSON.stringify({ type: "hello", agent: navigator.userAgent }));
+  };
+  ws.onclose = () => {
+    $("ws").textContent = "disconnected - retrying"; $("ws").className = "bad";
+    setTimeout(connect, 1000);
+  };
+  ws.onerror = () => ws.close();
+  ws.onmessage = (event) => {
+    let msg; try { msg = JSON.parse(event.data); } catch (e) { return; }
+    if (msg.type === "status") { status = msg; showStatus(); }
+    else if (msg.type === "haptic") { pulse(msg.hand, msg.intensity, msg.ms); }
+  };
+}
+
+function showStatus() {
+  const s = status.sim || {};
+  if (status.sim_online) {
+    $("sim").textContent = (s.recording ? "RECORDING" : "idle") +
+      ` | saved ${s.episodes_saved || 0} | in rack ${s.in_rack || 0}/${s.targets || 0}` +
+      (s.success ? " | SUCCESS" : "") + (s.mode === "keyboard" ? " | keyboard mode (press Y in Isaac Sim)" : "");
+    $("sim").className = s.recording ? "bad" : "ok";
+  } else { $("sim").textContent = "offline"; $("sim").className = "warn"; }
+  $("ctl").textContent = (status.tracking ? "tracked" : "not tracked") +
+    (status.engaged ? ", ENGAGED" : "") + (status.precision ? ", precision" : "") +
+    `, gripper ${Math.round(100 * (status.gripper || 0))}%`;
+  if (s.success && !lastSuccess) successUntil = performance.now() + 2000;
+  lastSuccess = !!s.success;
+}
+
+// ---------------------------------------------------------------- WebXR
+let session = null, refSpace = null, gl = null, mode = "immersive-vr";
+const inputs = { left: null, right: null };
+
+async function init() {
+  connect();
+  const button = $("enter");
+  if (!navigator.xr) { button.textContent = "WebXR not available (use https:// or localhost)"; return; }
+  if (await navigator.xr.isSessionSupported("immersive-ar")) mode = "immersive-ar";
+  else if (!(await navigator.xr.isSessionSupported("immersive-vr"))) { button.textContent = "No immersive XR support"; return; }
+  button.textContent = mode === "immersive-ar" ? "Enter VR (passthrough)" : "Enter VR";
+  button.disabled = false;
+  button.onclick = () => (session ? session.end() : start());
+}
+
+// ------------------------------------------- Desktop test mode (no headset)
+// Simulates the right controller with the keyboard and sends the same "xr"
+// messages as a headset, so the bridge and Isaac Sim cannot tell the
+// difference.  WebXR frame: +x right, +y up, -z forward.
+const DESK_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "KeyF", "KeyI", "KeyK", "KeyJ", "KeyL",
+  "Space", "KeyX", "Digit1", "Digit2", "Digit3", "Digit4", "ShiftLeft", "ShiftRight"]);
+const START = [0.2, 1.0, -0.3];
+const desk = { on: false, keys: new Set(), p: START.slice(), pitch: 0, roll: 0, last: 0, raf: 0 };
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function qmul(a, b) {
+  return [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+          a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+          a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+          a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+}
+function qaxis(x, y, z, angle) { const s = Math.sin(angle / 2); return [x * s, y * s, z * s, Math.cos(angle / 2)]; }
+
+window.addEventListener("keydown", (e) => {
+  if (!desk.on || !DESK_KEYS.has(e.code)) return;
+  e.preventDefault(); desk.keys.add(e.code);
+});
+window.addEventListener("keyup", (e) => {
+  if (!desk.on || !DESK_KEYS.has(e.code)) return;
+  e.preventDefault(); desk.keys.delete(e.code);
+});
+window.addEventListener("blur", () => desk.keys.clear());  // no stuck keys
+
+function toggleDesktop() {
+  desk.on = !desk.on;
+  desk.keys.clear();
+  $("desk").textContent = desk.on ? "Stop desktop test" : "Desktop test (no headset)";
+  $("deskhelp").style.display = desk.on ? "block" : "none";
+  $("desk").blur();  // Space must not re-click the button
+  if (desk.on) { desk.last = performance.now(); desk.raf = requestAnimationFrame(deskFrame); }
+  else cancelAnimationFrame(desk.raf);
+}
+$("desk").onclick = toggleDesktop;
+
+function deskFrame(now) {
+  if (!desk.on) return;
+  desk.raf = requestAnimationFrame(deskFrame);
+  const dt = Math.min(0.1, (now - desk.last) / 1000);
+  desk.last = now;
+  const k = (code) => (desk.keys.has(code) ? 1 : 0);
+  const speed = k("ShiftLeft") || k("ShiftRight") ? 0.04 : 0.15;  // m/s
+  desk.p[0] += speed * dt * (k("KeyD") - k("KeyA"));
+  desk.p[1] += speed * dt * (k("KeyR") - k("KeyF"));
+  desk.p[2] += speed * dt * (k("KeyS") - k("KeyW"));
+  desk.pitch = clamp(desk.pitch + dt * (k("KeyI") - k("KeyK")), -1.4, 1.4);
+  desk.roll = clamp(desk.roll + 1.5 * dt * (k("KeyL") - k("KeyJ")), -2.5, 2.5);
+  const q = qmul(qaxis(1, 0, 0, desk.pitch), qaxis(0, 0, 1, -desk.roll));
+  const grip = k("Space"), trigger = k("KeyX");
+  const right = { p: desk.p.slice(), q, rq: q, trigger, squeeze: grip,
+    buttons: [!!trigger, !!grip, false, !!k("Digit3"), !!k("Digit1"), !!k("Digit2"), false], axes: [0, 0, 0, 0] };
+  const left = { p: [-0.2, 1.0, -0.3], q: [0, 0, 0, 1], rq: [0, 0, 0, 1], trigger: 0, squeeze: 0,
+    buttons: [false, false, false, false, !!k("Digit4"), false, false], axes: [0, 0, 0, 0] };
+  send({ type: "xr", t: now / 1000, desktop: true, head: { p: [0, 1.6, 0], q: [0, 0, 0, 1] }, hands: { left, right } });
+  const cm = (i) => (100 * (desk.p[i] - START[i])).toFixed(1);
+  const deg = (r) => (r * 180 / Math.PI).toFixed(0);
+  $("deskstate").textContent = `hand offset cm: right ${cm(0)}, up ${cm(1)}, back ${cm(2)} | pitch ${deg(desk.pitch)}° roll ${deg(desk.roll)}° | ` +
+    (grip ? "GRIP (arm follows)" : "grip released (arm holds)") + (trigger ? " | JAW CLOSED" : "");
+}
+
+async function start() {
+  session = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor"] });
+  gl = $("gl").getContext("webgl", { xrCompatible: true, alpha: true, antialias: false });
+  await gl.makeXRCompatible();
+  session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+  try { refSpace = await session.requestReferenceSpace("local-floor"); }
+  catch (e) { refSpace = await session.requestReferenceSpace("local"); }
+  session.addEventListener("inputsourceschange", updateInputs);
+  session.addEventListener("end", () => {
+    session = null; $("enter").textContent = "Enter VR";
+    send({ type: "session", state: "ended" });
+  });
+  updateInputs();
+  $("enter").textContent = "Exit VR";
+  send({ type: "session", state: "started", mode });
+  session.requestAnimationFrame(onFrame);
+}
+
+function updateInputs() {
+  inputs.left = inputs.right = null;
+  for (const source of session.inputSources) {
+    if (source.gamepad && (source.handedness === "left" || source.handedness === "right")) {
+      inputs[source.handedness] = source;
+    }
+  }
+}
+
+function send(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536) ws.send(JSON.stringify(msg));
+}
+
+function poseOf(frame, space) {
+  if (!space) return null;
+  const pose = frame.getPose(space, refSpace);
+  if (!pose) return null;
+  const t = pose.transform;
+  return { p: [t.position.x, t.position.y, t.position.z],
+           q: [t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w] };
+}
+
+function handState(frame, source) {
+  if (!source) return null;
+  const grip = poseOf(frame, source.gripSpace);
+  const ray = poseOf(frame, source.targetRaySpace);
+  const pad = source.gamepad;
+  return {
+    p: grip ? grip.p : (ray ? ray.p : null),
+    q: grip ? grip.q : null,
+    rq: ray ? ray.q : null,
+    trigger: pad.buttons[0] ? pad.buttons[0].value : 0,
+    squeeze: pad.buttons[1] ? pad.buttons[1].value : 0,
+    buttons: pad.buttons.map((b) => b.pressed),
+    axes: Array.from(pad.axes),
+  };
+}
+
+function pulse(hand, intensity, ms) {
+  const source = inputs[hand];
+  const actuator = source && source.gamepad && source.gamepad.hapticActuators && source.gamepad.hapticActuators[0];
+  if (actuator && actuator.pulse) actuator.pulse(intensity, ms);
+}
+
+function onFrame(time, frame) {
+  session.requestAnimationFrame(onFrame);
+  const viewer = frame.getViewerPose(refSpace);
+  const head = viewer ? { p: [viewer.transform.position.x, viewer.transform.position.y, viewer.transform.position.z],
+    q: [viewer.transform.orientation.x, viewer.transform.orientation.y, viewer.transform.orientation.z, viewer.transform.orientation.w] } : null;
+  send({ type: "xr", t: time / 1000, head,
+         hands: { left: handState(frame, inputs.left), right: handState(frame, inputs.right) } });
+  draw(viewer);
+}
+
+// Status bars drawn with scissored clears: no shaders needed.
+function draw(viewer) {
+  const layer = session.renderState.baseLayer;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+  gl.disable(gl.SCISSOR_TEST);
+  if (mode === "immersive-ar") gl.clearColor(0, 0, 0, 0); else gl.clearColor(0.08, 0.09, 0.1, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (!viewer) return;
+  const s = status.sim || {};
+  let top = [0.45, 0.45, 0.45];
+  if (!status.sim_online) top = [0.6, 0.2, 0.8];
+  else if (performance.now() < successUntil) top = [0.1, 0.85, 0.2];
+  else if (s.recording) top = [0.9, 0.1, 0.1];
+  const bottom = status.engaged ? (status.precision ? [0.1, 0.8, 0.9] : [0.95, 0.8, 0.1]) : null;
+  gl.enable(gl.SCISSOR_TEST);
+  for (const view of viewer.views) {
+    const vp = layer.getViewport(view);
+    bar(vp, 0.74, top);
+    if (bottom) bar(vp, 0.70, bottom);
+  }
+  gl.disable(gl.SCISSOR_TEST);
+}
+
+function bar(vp, yFrac, rgb) {
+  const w = Math.round(vp.width * 0.16), h = Math.max(4, Math.round(vp.height * 0.012));
+  gl.scissor(Math.round(vp.x + vp.width * 0.5 - w / 2), Math.round(vp.y + vp.height * yFrac), w, h);
+  gl.clearColor(rgb[0], rgb[1], rgb[2], 0.85);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+init();
+</script>
+</body>
+</html>
