@@ -1,0 +1,121 @@
+{
+  "physics_dt": 0.008333333333333333,
+  "rendering_dt": 0.008333333333333333,
+  "robot_prim_path": "/World/Robot/root_joint",
+  "target_prim_paths": {
+    "vial_1": "/World/Objects/Vial1",
+    "vial_2": "/World/Objects/Vial2",
+    "vial_3": "/World/Objects/Vial3"
+  },
+  "workspace_prim_path": "/World/WorkspaceBox",
+  "assist_joint_path": "/World/GraspAssistJoint",
+  "assist_body_path": "/World/Robot/link6",
+  "arm_joint_names": [
+    "joint1",
+    "joint2",
+    "joint3",
+    "joint4",
+    "joint5",
+    "joint6"
+  ],
+  "gripper_joint_names": [
+    "joint_left",
+    "joint_right"
+  ],
+  "gripper": {
+    "opened_m": 0.045,
+    "closed_m": 0.034
+  },
+  "poses_deg": {
+    "home": [
+      0.0,
+      -45.0,
+      -45.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pregrasp": [
+      0.0,
+      -80.0,
+      -45.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "grasp": [
+      0.0,
+      -90.0,
+      -45.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lift": [
+      0.0,
+      -70.0,
+      -45.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "durations_s": {
+    "settle": 1.0,
+    "move_pregrasp": 3.0,
+    "approach": 2.5,
+    "close": 1.5,
+    "lift": 3.0,
+    "hold": 2.0
+  },
+  "test_object_name": "vial_1",
+  "test_object_pose": {
+    "position": [
+      0.0,
+      0.0355169653,
+      0.117
+    ],
+    "orientation_wxyz": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "assist_grasp_offset_m": [
+    0.0,
+    0.0,
+    0.118
+  ],
+  "assist_grasp_orientation_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "success_min_lift_m": 0.08,
+  "camera": {
+    "eye": [
+      0.37,
+      -0.05,
+      0.6
+    ],
+    "target": [
+      0.0,
+      0.25,
+      0.16
+    ]
+  },
+  "vial_rack_prim_path": "/World/Environment/VialRack",
+  "vial_rack": {
+    "center_xy_m": [
+      -0.16,
+      0.12
+    ],
+    "success_radius_m": 0.055,
+    "success_min_z_m": 0.005,
+    "success_max_z_m": 0.12,
+    "success_max_speed_mps": 0.25,
+    "success_settle_time_s": 0.35
+  }
+}

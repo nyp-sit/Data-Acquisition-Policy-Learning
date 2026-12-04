@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1170" viewBox="0 0 1640 1170" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <style>
+      .t  { font-size: 15px; fill: #222; }
+      .s  { font-size: 13px; fill: #333; }
+      .i  { font-size: 13px; fill: #444; font-style: italic; }
+      .b  { font-weight: bold; }
+      .c  { text-anchor: middle; }
+      .ln { stroke: #444; stroke-width: 2; fill: none; }
+      .dl { stroke: #444; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+      .hw { fill: #ececec; stroke: #6b6b6b; stroke-width: 1.5; }
+      .num { fill: #c0392b; }
+      .numt { font-size: 14px; font-weight: bold; fill: #fff; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <rect width="1640" height="1170" fill="#ffffff"/>
+  <text x="30" y="40" font-size="26" font-weight="bold" fill="#222">SO-101 VR teleoperation in Isaac Sim: hardware and software architecture</text>
+  <text x="30" y="68" font-size="16" fill="#333">Meta Quest 3 replaces the leader arm. Solid grey = hardware. Coloured boxes = software. Dashed frames = separate processes. Red numbers = order of operation.</text>
+
+  <g transform="translate(0,20)">
+    <!-- monitor -> operator (passthrough view) -->
+    <path class="dl" d="M1500,142 L1500,88 L490,88 L490,143 L472,143" marker-end="url(#ah)"/>
+    <text class="i c" x="995" y="80">the operator watches the Isaac Sim window on the PC monitor through the headset's colour passthrough</text>
+
+    <!-- ===================== LEFT: operator + Quest 3 ===================== -->
+    <rect x="30" y="100" width="440" height="86" rx="10" fill="#fff3d6" stroke="#c9a227" stroke-width="2"/>
+    <text class="t b c" x="250" y="128" font-size="17">Operator</text>
+    <text class="t c" x="250" y="152">wears the Quest 3, holds the right controller,</text>
+    <text class="t c" x="250" y="174">stands behind the robot's working direction</text>
+    <path class="ln" d="M250,186 L250,212" marker-end="url(#ah)"/>
+
+    <rect x="30" y="214" width="440" height="560" rx="12" fill="#fafafa" stroke="#444" stroke-width="2.5"/>
+    <text class="t b" x="48" y="242" font-size="17">META QUEST 3 · standalone headset</text>
+
+    <rect class="hw" x="50" y="256" width="400" height="92" rx="8"/>
+    <text class="t b c" x="250" y="279">Headset hardware</text>
+    <text class="s c" x="250" y="301">Snapdragon XR2 Gen 2 · Meta Horizon OS</text>
+    <text class="s c" x="250" y="320">colour passthrough + inside-out tracking cameras</text>
+    <text class="s c" x="250" y="339">Wi-Fi 6E · USB-C port · built-in Quest Browser</text>
+
+    <rect x="50" y="366" width="400" height="214" rx="8" fill="none" stroke="#3b64a8" stroke-width="2" stroke-dasharray="7 5"/>
+    <text class="t b" x="64" y="389">Quest Browser · WebXR</text>
+    <text class="i" x="268" y="389">(software in the headset)</text>
+    <rect x="68" y="402" width="364" height="162" rx="8" fill="#e3ecfa" stroke="#3b64a8" stroke-width="2"/>
+    <text class="t b c" x="250" y="428" font-size="18">so101_vr.html</text>
+    <text class="t c" x="250" y="452">immersive-ar session (passthrough)</text>
+    <text class="t c" x="250" y="474">reads controller poses + buttons</text>
+    <text class="t c" x="250" y="496">every frame (72–120 Hz)</text>
+    <text class="t c" x="250" y="518">draws two status bars in view</text>
+    <text class="t c" x="250" y="540">vibrates the controllers (haptics)</text>
+
+    <text class="i c" x="250" y="600">controllers: wireless, tracked by the headset cameras</text>
+
+    <rect class="hw" x="50" y="612" width="196" height="150" rx="8"/>
+    <text class="t b c" x="148" y="636">Right Touch Plus</text>
+    <text class="s c" x="148" y="658">grip (hold) = move the arm</text>
+    <text class="s c" x="148" y="678">trigger = close the jaw</text>
+    <text class="s c" x="148" y="698">A = record start / stop</text>
+    <text class="s c" x="148" y="718">B (hold 1 s) = reset</text>
+    <text class="s c" x="148" y="738">stick click = precision</text>
+
+    <rect class="hw" x="254" y="612" width="196" height="150" rx="8"/>
+    <text class="t b c" x="352" y="636">Left Touch Plus</text>
+    <text class="s c" x="352" y="658">X (hold 1 s) = cancel</text>
+    <text class="s c" x="352" y="678">(discard) the episode</text>
+    <text class="i c" x="352" y="718">main hand can be swapped:</text>
+    <text class="i c" x="352" y="738">--vr-hand left</text>
+
+    <!-- ===================== MIDDLE: connection ===================== -->
+    <text class="i c" x="610" y="318">WebSocket (JSON), port 8443</text>
+    <text class="i c" x="610" y="340">→ poses + buttons</text>
+    <text class="i c" x="610" y="362">← status + haptics</text>
+    <text class="t b c" x="610" y="416">Connection (choose one)</text>
+
+    <rect x="500" y="430" width="220" height="122" rx="8" fill="#fdeee0" stroke="#b5651d" stroke-width="2"/>
+    <text class="t b c" x="610" y="454">A · USB-C data cable</text>
+    <text class="s c" x="610" y="476">adb reverse tcp:8443</text>
+    <text class="s c" x="610" y="496">headset opens</text>
+    <text class="s c" x="610" y="516">http://localhost:8443</text>
+    <text class="i c" x="610" y="538">recommended in labs</text>
+
+    <rect x="500" y="580" width="220" height="122" rx="8" fill="#fdeee0" stroke="#b5651d" stroke-width="2"/>
+    <text class="t b c" x="610" y="604">B · Wi-Fi router</text>
+    <text class="s c" x="610" y="626">same network, set to Private</text>
+    <text class="s c" x="610" y="646">firewall: allow TCP 8443</text>
+    <text class="s c" x="610" y="666">https://&lt;PC IP&gt;:8443</text>
+    <text class="i c" x="610" y="688">self-signed certificate</text>
+
+    <path class="ln" d="M432,490 L498,490" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <path class="ln" d="M432,540 L482,540 L482,640 L498,640" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <path class="ln" d="M745,490 L722,490" marker-end="url(#ah)"/>
+    <path class="ln" d="M745,640 L722,640" marker-end="url(#ah)"/>
+    <path class="ln" d="M745,640 L745,364 L780,364" marker-end="url(#ah)"/>
+    <circle class="num" cx="610" cy="566" r="12"/><text class="numt" x="610" y="571">3</text>
+
+    <!-- ===================== RIGHT: Windows PC ===================== -->
+    <rect x="750" y="100" width="860" height="810" rx="12" fill="#fafafa" stroke="#444" stroke-width="2.5"/>
+    <text class="t b" x="768" y="128" font-size="17">WINDOWS 11 PC</text>
+
+    <rect class="hw" x="768" y="142" width="250" height="76" rx="8"/>
+    <text class="t b c" x="893" y="164">NVIDIA RTX GPU</text>
+    <text class="s c" x="893" y="184">8 GB works, 12–16 GB+ better</text>
+    <text class="s c" x="893" y="203">PhysX, RTX cameras, training</text>
+    <rect class="hw" x="1028" y="142" width="180" height="76" rx="8"/>
+    <text class="t b c" x="1118" y="164">CPU + RAM</text>
+    <text class="s c" x="1118" y="184">32 GB RAM</text>
+    <text class="s c" x="1118" y="203">recommended</text>
+    <rect class="hw" x="1218" y="142" width="180" height="76" rx="8"/>
+    <text class="t b c" x="1308" y="164">SSD</text>
+    <text class="s c" x="1308" y="184">about 60 GB free</text>
+    <text class="s c" x="1308" y="203">LeRobot datasets</text>
+    <rect class="hw" x="1408" y="142" width="184" height="76" rx="8"/>
+    <text class="t b c" x="1500" y="164">Monitor</text>
+    <text class="s c" x="1500" y="184">Isaac Sim window</text>
+    <text class="s c" x="1500" y="203">(seen via passthrough)</text>
+
+    <!-- step 2: sim starts the bridge -->
+    <path class="dl" d="M1560,304 L1560,238 L928,238 L928,248" marker-end="url(#ah)"/>
+    <circle class="num" cx="1250" cy="238" r="13"/><text class="numt" x="1250" y="243">2</text>
+    <text class="i" x="1272" y="231" font-size="12">starts the bridge (subprocess)</text>
+
+    <!-- PROCESS 2: bridge -->
+    <rect x="768" y="250" width="320" height="190" rx="8" fill="none" stroke="#3b64a8" stroke-width="2" stroke-dasharray="7 5"/>
+    <text class="t b" x="782" y="274">PROCESS 2 · LeRobot venv Python</text>
+    <text class="i" x="782" y="292">rebot_lerobot\.venv\Scripts\python.exe</text>
+    <rect x="782" y="304" width="292" height="120" rx="8" fill="#e3ecfa" stroke="#3b64a8" stroke-width="2"/>
+    <text class="t b c" x="928" y="329" font-size="17">so101_vr_bridge.py</text>
+    <text class="s c" x="928" y="351">serves page + WebSocket on :8443</text>
+    <text class="s c" x="928" y="371">clutch, scaling, buttons → events</text>
+    <text class="s c" x="928" y="391">60 command packets per second</text>
+    <text class="s c" x="928" y="411">relays status + haptic pulses</text>
+
+    <!-- step 4: UDP both ways -->
+    <path class="ln" d="M1074,332 L1210,332" marker-end="url(#ah)"/>
+    <text class="s b c" x="1142" y="324">UDP :5017</text>
+    <text class="s c" x="1142" y="350">60 Hz</text>
+    <circle class="num" cx="1142" cy="374" r="12"/><text class="numt" x="1142" y="379">4</text>
+    <path class="dl" d="M1210,404 L1076,404" marker-end="url(#ah)"/>
+    <text class="s c" x="1142" y="422">status 5×/s</text>
+
+    <!-- launcher -->
+    <rect x="768" y="480" width="320" height="86" rx="8" fill="#ececec" stroke="#777" stroke-width="2"/>
+    <text class="t b c" x="928" y="508" font-size="17">run_so101_vr.bat</text>
+    <text class="t c" x="928" y="532">the only thing you run</text>
+    <text class="s c" x="928" y="552">(PowerShell)</text>
+    <path class="ln" d="M1088,523 L1194,523" marker-end="url(#ah)"/>
+    <circle class="num" cx="1142" cy="523" r="12"/><text class="numt" x="1142" y="528">1</text>
+    <text class="i c" x="928" y="590">runs C:\isaacsim\python.bat</text>
+    <text class="i c" x="928" y="608">scripts\so101_vr_sim.py + your flags</text>
+
+    <!-- PROCESS 1: Isaac Sim -->
+    <rect x="1196" y="250" width="396" height="500" rx="8" fill="none" stroke="#3a8a3a" stroke-width="2" stroke-dasharray="7 5"/>
+    <text class="t b" x="1210" y="274">PROCESS 1 · Isaac Sim Python</text>
+    <text class="i" x="1210" y="292">C:\isaacsim\python.bat</text>
+    <rect x="1212" y="304" width="364" height="120" rx="8" fill="#e6f3e6" stroke="#3a8a3a" stroke-width="2"/>
+    <text class="t b c" x="1394" y="329" font-size="17">so101_vr_sim.py (VR input)</text>
+    <text class="s c" x="1394" y="351">hand motion → gripper-tip target</text>
+    <text class="s c" x="1394" y="371">IK on the USD model → 6 joint targets</text>
+    <text class="s c" x="1394" y="391">A / B / X → record / reset / cancel</text>
+    <text class="s c" x="1394" y="411">status back to the headset</text>
+    <path class="ln" d="M1394,424 L1394,442" marker-end="url(#ah)"/>
+    <rect x="1212" y="444" width="364" height="118" rx="8" fill="#e6f3e6" stroke="#3a8a3a" stroke-width="2"/>
+    <text class="t b c" x="1394" y="469" font-size="17">so101_teleop.py (unchanged)</text>
+    <text class="s c" x="1394" y="491">vials scene, grasp assist, success check</text>
+    <text class="s c" x="1394" y="511">recorder: 30 FPS → staging folder</text>
+    <text class="s c" x="1394" y="531">keyboard keys still work</text>
+    <path class="ln" d="M1394,562 L1394,580" marker-end="url(#ah)"/>
+    <rect x="1212" y="582" width="364" height="150" rx="8" fill="#d9eedf" stroke="#3a8a3a" stroke-width="2"/>
+    <text class="t b c" x="1394" y="607" font-size="17">Isaac Sim engine (Omniverse Kit)</text>
+    <text class="s c" x="1394" y="630">PhysX: SO-101 arm, vials, rack, table</text>
+    <text class="s c" x="1394" y="650">RTX cameras: wrist (front) +</text>
+    <text class="s c" x="1394" y="670">overhead (external), 640×480</text>
+    <text class="s c" x="1394" y="690">window + viewport on the monitor</text>
+    <text class="i c" x="1394" y="716">runs on the GPU</text>
+
+    <!-- step 5: recorder -> writer -->
+    <path class="ln" d="M1212,548 L1180,548 L1180,734 L1072,734" marker-end="url(#ah)"/>
+    <circle class="num" cx="1180" cy="640" r="12"/><text class="numt" x="1180" y="645">5</text>
+    <text class="i c" x="1134" y="676" font-size="12">after each</text>
+    <text class="i c" x="1134" y="692" font-size="12">saved</text>
+    <text class="i c" x="1134" y="708" font-size="12">episode</text>
+
+    <!-- PROCESS 3: writer -->
+    <rect x="768" y="640" width="320" height="150" rx="8" fill="none" stroke="#3b64a8" stroke-width="2" stroke-dasharray="7 5"/>
+    <text class="t b" x="782" y="664">PROCESS 3 · LeRobot venv Python</text>
+    <text class="i" x="782" y="682">one run per saved episode</text>
+    <rect x="786" y="694" width="284" height="80" rx="8" fill="#e3ecfa" stroke="#3b64a8" stroke-width="2"/>
+    <text class="t b c" x="928" y="719" font-size="17">dataset_writer_so101.py</text>
+    <text class="s c" x="928" y="741">staged frames → LeRobot format</text>
+    <text class="s c" x="928" y="761">(H.264 video + joints + task text)</text>
+
+    <!-- step 6: dataset and training -->
+    <path class="ln" d="M928,790 L928,818" marker-end="url(#ah)"/>
+    <circle class="num" cx="952" cy="804" r="12"/><text class="numt" x="952" y="809">6</text>
+    <rect x="768" y="820" width="320" height="72" rx="8" fill="#f3e6f2" stroke="#8e4b8e" stroke-width="2"/>
+    <text class="t b c" x="928" y="847">LeRobot dataset (on the SSD)</text>
+    <text class="s c" x="928" y="870">datasets\so101_vials_vr</text>
+    <path class="ln" d="M1088,856 L1210,856" marker-end="url(#ah)"/>
+    <rect x="1212" y="820" width="364" height="72" rx="8" fill="#f3e6f2" stroke="#8e4b8e" stroke-width="2"/>
+    <text class="t b c" x="1394" y="847">Train a policy: lerobot-train (ACT …)</text>
+    <text class="s c" x="1394" y="870">on the GPU; then run it in Isaac Sim (main guide §11)</text>
+
+    <!-- ===================== FOOTER ===================== -->
+    <text class="t" x="30" y="952">1  You run run_so101_vr.bat: Isaac Sim Python starts so101_vr_sim.py, which opens Isaac Sim and the vials scene.</text>
+    <text class="t" x="30" y="976">2  so101_vr_sim.py starts so101_vr_bridge.py in the LeRobot venv; the bridge serves the WebXR page on port 8443.</text>
+    <text class="t" x="30" y="1000">3  In the headset, the Quest Browser opens the page (USB: http://localhost via adb reverse; Wi-Fi: HTTPS) and connects its WebSocket.</text>
+    <text class="t" x="30" y="1024">4  While the grip is held, the bridge sends 60 command packets/s; Isaac Sim solves the IK and moves the arm; status goes back to the headset.</text>
+    <text class="t" x="30" y="1048">5  A starts / stops recording at 30 FPS; after each saved episode the dataset writer converts the staged frames.</text>
+    <text class="t" x="30" y="1072">6  The writer appends the episode to the LeRobot dataset, ready for lerobot-train.</text>
+    <text class="i" x="30" y="1110" font-size="14">Ports: TCP 8443 = WebXR page + WebSocket (bridge) · UDP 127.0.0.1:5017 = VR commands to Isaac Sim · UDP reply = status to the bridge · all programs except the page run on the same PC.</text>
+  </g>
+</svg>
