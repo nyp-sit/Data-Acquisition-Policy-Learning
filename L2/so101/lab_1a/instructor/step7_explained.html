@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 7 Explained</title>
+<style>
+:root {
+  --bg: #f7f6f2; --surface: #ffffff; --ink: #1d1f23; --muted: #5d6470; --line: #d9d6cd;
+  --soft: #efede6; --accent: #1f5f7a;
+  --target: #8a8f98; --actual: #2f6fd6; --load: #c7731b; --sat: #d23c3c;
+  --p: #2e9b5a; --d: #7d4fc2; --cap: #d23c3c;
+  --r1: #2a78d6; --r2: #eb6834; --r3: #1baf7a; --r4: #eda100; --r5: #e87ba4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171b; --surface: #1e2127; --ink: #eceef1; --muted: #a2a9b4; --line: #343943;
+    --soft: #262a31; --accent: #6fb6d4;
+    --target: #8f96a1; --actual: #6ea2ff; --load: #f0a04b; --sat: #ff6b6b;
+    --p: #4fc982; --d: #b08af0; --cap: #ff6b6b;
+    --r1: #5c9bf0; --r2: #ff8a5c; --r3: #3fd19c; --r4: #ffc23d; --r5: #ff9fc4;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171b; --surface: #1e2127; --ink: #eceef1; --muted: #a2a9b4; --line: #343943;
+  --soft: #262a31; --accent: #6fb6d4;
+  --target: #8f96a1; --actual: #6ea2ff; --load: #f0a04b; --sat: #ff6b6b;
+  --p: #4fc982; --d: #b08af0; --cap: #ff6b6b;
+  --r1: #5c9bf0; --r2: #ff8a5c; --r3: #3fd19c; --r4: #ffc23d; --r5: #ff9fc4;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 8px 0; }
+h2 { font-size: 1.45rem; margin: 44px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+h3 { font-size: 1.08rem; margin: 18px 0 6px; }
+p { margin: 8px 0 12px; }
+.lead { font-size: 1.1rem; color: var(--muted); max-width: 50em; }
+.note { color: var(--muted); font-size: .9rem; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .88em; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+.p { color: var(--p); font-weight: 650; } .d { color: var(--d); font-weight: 650; } .c { color: var(--cap); font-weight: 650; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 14px 0; }
+.split { display: grid; grid-template-columns: 1fr 1.4fr; gap: 14px; margin: 14px 0; }
+@media (max-width: 800px) { .grid2, .grid3, .split { grid-template-columns: 1fr; } }
+.knob svg { width: 100%; height: 80px; display: block; margin-bottom: 4px; }
+.knob b { display: block; }
+.rule { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 8px; padding: 10px 16px; margin: 12px 0; }
+.rule .f { font-size: 1.12rem; font-weight: 650; }
+.say { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 10px; padding: 10px 16px; margin: 12px 0; font-size: .95rem; }
+.say b.h { color: var(--accent); display: block; margin-bottom: 2px; }
+.say p { margin: 4px 0; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; counter-reset: s; }
+@media (max-width: 800px) { .steps { grid-template-columns: 1fr 1fr; } }
+.steps div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
+.steps div::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--bg); font-weight: 700; font-size: .8rem; margin-right: 6px; }
+canvas { width: 100%; display: block; }
+.h220 { height: 220px; } .h260 { height: 260px; } .h300 { height: 300px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+button { font: inherit; font-size: .86rem; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.chip { display: inline-flex; align-items: center; gap: 6px; }
+.chip i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.chip.off { opacity: .45; }
+.ctrl label { display: flex; justify-content: space-between; font-size: .9rem; font-weight: 600; }
+.ctrl input[type=range] { width: 100%; accent-color: var(--accent); }
+.ctrl .v { font-family: ui-monospace, Consolas, monospace; }
+.big { font-size: 1.6rem; font-weight: 700; font-family: ui-monospace, Consolas, monospace; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: .92rem; margin: 8px 0; }
+.kv span:nth-child(odd) { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .8rem; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 18px; border-top: 3px solid; vertical-align: middle; margin-right: 5px; }
+.legend i.dash { border-top-style: dashed; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; margin: 10px 0; }
+th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .8rem; color: var(--muted); font-weight: 650; }
+tr.dim td { opacity: .4; }
+td .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 5px; font-weight: 700; font-size: .8rem; }
+.badge.sat { background: var(--sat); color: #fff; } .badge.ok { background: color-mix(in srgb, var(--p) 25%, var(--surface)); }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sim { font-size: .75rem; font-weight: 700; color: var(--d); border: 1px solid currentColor; border-radius: 99px; padding: 0 8px; }
+.real { font-size: .75rem; font-weight: 700; color: var(--accent); border: 1px solid currentColor; border-radius: 99px; padding: 0 8px; }
+</style>
+</head>
+<body>
+<main>
+<div class="topbar"><span class="note">Lab 1A · Instructor guide, Section 5.2 · for projecting in class</span>
+<button id="themeBtn" type="button">Light / dark</button></div>
+<h1>Step 7 explained: stiffness, damping and the torque limit</h1>
+<p class="lead">The five reference runs from the instructor guide, made visual. Each section shows what the
+learners saw on the real arm, then explains it with one everyday picture. Panels marked
+<span class="real">REAL</span> replay the reference logs; panels marked <span class="sim">SIMULATED</span> use the same
+simplified one-joint model as the learner page <code>lab_1a\so101_servo_knobs.html</code>.</p>
+
+<h3>Suggested order in class</h3>
+<div class="steps">
+  <div>Show the three pictures and the one rule (below).</div>
+  <div>Learners predict each Step 7 result in <code>so101_servo_knobs.html</code>.</div>
+  <div>They run the real arm (Step 7) and record the summary.</div>
+  <div>Use the sections below to compare their runs with the reference arm.</div>
+</div>
+
+<!-- ============================================================ knobs -->
+<h2>The three settings in one picture each</h2>
+<div class="grid3">
+  <div class="card knob">
+    <svg viewBox="0 0 220 80" aria-label="Spring">
+      <line x1="10" y1="14" x2="10" y2="66" stroke="var(--target)" stroke-width="3" stroke-dasharray="5 4"/>
+      <polyline points="10,40 30,40 40,26 56,54 72,26 88,54 104,26 120,54 130,40 160,40" fill="none" stroke="var(--p)" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="176" cy="40" r="15" fill="var(--actual)"/>
+    </svg>
+    <b class="p">P = a spring</b>Pulls the joint to the target. Bigger gap → bigger pull.
+  </div>
+  <div class="card knob">
+    <svg viewBox="0 0 220 80" aria-label="Shock absorber">
+      <rect x="20" y="22" width="110" height="36" rx="5" fill="none" stroke="var(--d)" stroke-width="3"/>
+      <rect x="24" y="26" width="70" height="28" fill="var(--d)" opacity=".18"/>
+      <line x1="94" y1="26" x2="94" y2="54" stroke="var(--d)" stroke-width="5"/>
+      <line x1="94" y1="40" x2="190" y2="40" stroke="var(--d)" stroke-width="4"/>
+      <line x1="6" y1="40" x2="20" y2="40" stroke="var(--d)" stroke-width="4"/>
+    </svg>
+    <b class="d">D = a shock absorber</b>Brakes motion. Faster motion → harder brake.
+  </div>
+  <div class="card knob">
+    <svg viewBox="0 0 220 80" aria-label="Bars capped by a line">
+      <line x1="10" y1="24" x2="210" y2="24" stroke="var(--cap)" stroke-width="3"/>
+      <rect x="30" y="52" width="26" height="26" fill="var(--load)"/>
+      <rect x="76" y="36" width="26" height="42" fill="var(--load)"/>
+      <rect x="122" y="24" width="26" height="54" fill="var(--load)"/>
+      <rect x="168" y="24" width="26" height="54" fill="var(--load)"/>
+      <rect x="168" y="2" width="26" height="22" fill="none" stroke="var(--sat)" stroke-dasharray="3 3"/>
+    </svg>
+    <b class="c">Torque limit = a strength cap</b>The push is cut off at the line. At the line: SAT.
+  </div>
+</div>
+<div class="rule"><div class="f">push = <span class="p">P × gap</span> − <span class="d">D × speed</span>, cut off at the <span class="c">torque limit</span></div></div>
+
+<!-- ============================================================ replay -->
+<h2>Replay the five reference runs <span class="real">REAL</span></h2>
+<p>One swing (seconds 9 to 12 of each log) of <code>shoulder_lift</code>. Pick runs to compare. On this arm's
+calibration the <b>−</b> direction lifts the arm against gravity, so the arm is drawn rising toward −20°.</p>
+<div class="btns" id="runChips"></div>
+<div class="btns">
+  <button id="playBtn" type="button">Pause</button>
+  <span class="note">Speed</span>
+  <span id="speedSeg"><button data-s="1" class="on">1×</button> <button data-s="0.5">½×</button> <button data-s="0.25">¼×</button></span>
+  <input type="range" id="scrub" min="0" max="3" step="0.01" value="0" style="flex:1;min-width:140px" aria-label="Time in the swing">
+  <span class="note mono" id="tLabel">t = 0.00 s</span>
+</div>
+<div class="split">
+  <div class="card"><canvas id="replayArm" class="h300"></canvas></div>
+  <div class="card"><canvas id="replayChart" class="h300"></canvas>
+    <div class="legend"><span><i class="dash" style="border-color:var(--target)"></i>target</span><span>solid lines: position (top) and load % (bottom), one colour per run</span><span><i style="border-color:var(--cap)"></i>SAT line</span></div>
+  </div>
+</div>
+<div class="tablewrap"><table id="runTable">
+  <tr><th>Run</th><th>Gains on shoulder_lift</th><th>Reached</th><th>Max error</th><th>Delay</th><th>Holding gap at − end</th><th>Peak load</th><th>SAT</th><th>Max °C</th></tr>
+</table></div>
+
+<!-- ============================================================ P -->
+<h2>Experiment a · Softer and stiffer shoulder (P 8, P 32)</h2>
+<div class="grid2">
+  <div>
+    <p><b>What learners see.</b> P 8 doubles the error (8.1 → 15.0°) and the − end falls 8° short. P 32 cuts the error
+    to 5.3°. The <b>peak load hardly changes</b>.</p>
+    <p><b>Why.</b> The arm weighs the same in every run, so holding it takes about the same push. The spring only
+    pushes when it is stretched, so the arm sags until <b>P × gap = weight</b>. Half the spring, twice the stretch.</p>
+  </div>
+  <div class="rule" style="margin:0"><div class="f">gap ≈ <span id="kLabel">3.5</span> × load ÷ P</div>
+    <div class="note">Fitted to all five reference runs. Move the sliders to predict a setting nobody has tried yet.</div></div>
+</div>
+<div class="btns" id="pPresets"></div>
+<div class="split">
+  <div class="card">
+    <canvas id="springCanvas" class="h260"></canvas>
+    <div class="ctrl"><label for="pP"><span class="p">P (stiffness)</span><span class="v" id="pPv"></span></label><input type="range" id="pP" min="2" max="64" step="1" value="16"></div>
+    <div class="ctrl"><label for="pL"><span style="color:var(--load)">Holding load (weight)</span><span class="v" id="pLv"></span></label><input type="range" id="pL" min="5" max="40" step="0.5" value="17.2"></div>
+    <div class="note">Predicted holding gap: <span class="big" id="pGap"></span></div>
+  </div>
+  <div class="card"><canvas id="scatterCanvas" class="h300"></canvas>
+    <div class="note">Dots: the five real runs. Ring: your prediction. All dots sit near one line, which is the whole point.</div></div>
+</div>
+<div class="say"><b class="h">Say it this way</b>
+  <p>"A big gap with a low load means the joint is <b>soft</b>, not weak. The motor has strength left over, but the spring isn't asking for it. The fix is a higher P, not a higher torque limit."</p>
+  <p><b>Common misreading:</b> "P 8 made the arm weaker." Peak load was 33.6 % in both runs. Ask: "Did the motor ever run out of strength? How do you know?" (No SAT.)</p>
+  <p><b>Why not exactly half at P 32?</b> The program sends targets at 30 Hz, so about 33 ms of delay is built in, and no P removes it.</p>
+</div>
+
+<!-- ============================================================ D -->
+<h2>Experiment b · Less damping (D 8)</h2>
+<p><b>What learners see.</b> Nothing changes: the same error, the same delay, overshoot 0.14°. <b>Why.</b> D is a brake
+that pushes in proportion to speed. The swing tops out at 42°/s and turns around gently, so the brake has little to
+act on. Switch to the quick jump to see the same D change matter.</p>
+<div class="btns"><span id="dSeg"><button data-m="real" class="on">Slow swing: runs 3 and 4 (real)</button> <button data-m="sim">Quick 20° jump (simulated)</button></span></div>
+<div class="split">
+  <div class="card">
+    <div id="dRealInfo">
+      <div class="kv"><span>Run 3 · P 32, D 32</span><span>max error 5.3° · top 20.2°</span>
+      <span>Run 4 · P 32, D 8</span><span>max error 5.3° · top 20.1°</span></div>
+      <p class="note">The two lines lie on top of each other. That is the correct result for a slow swing, not a failed experiment.</p>
+    </div>
+    <div id="dSimInfo" hidden>
+      <div class="ctrl"><label for="dD"><span class="d">D (damping), P fixed at 32</span><span class="v" id="dDv"></span></label><input type="range" id="dD" min="0" max="120" step="1" value="8"></div>
+      <div class="kv"><span>Overshoot with this D</span><span class="big" id="dOver"></span><span>Overshoot with D 32</span><span id="dOver32"></span></div>
+      <p class="note">Simplified model: the shape is a guide, not a measurement. To see it on the real arm, jump the shoulder from −20 to 20 with <code>so101_cli.py joint</code>.</p>
+    </div>
+  </div>
+  <div class="card"><canvas id="dCanvas" class="h260"></canvas>
+    <div class="legend" id="dLegend"></div></div>
+</div>
+<div class="say"><b class="h">Say it this way</b>
+  <p>"D only works when the joint moves fast. A slow swing can't show it; a sudden jump can."</p>
+  <p><b>Common misreading:</b> "D 8 made it overshoot." Ask for the evidence in the plot: the overshoot was 0.14°, the same as with D 32.</p>
+  <p><b>Link to P:</b> a stronger spring needs a stronger brake. Raising P on its own is what makes a joint buzz.</p>
+</div>
+
+<!-- ============================================================ torque limit -->
+<h2>Experiment c · Lower torque limit (400, and the suggested 300)</h2>
+<p><b>What learners see.</b> At 400 the SAT line drops to 38 %, but the peak load was 36.5 %, so nothing changed. <b>Why.</b>
+The limit is a cap: below it, nothing changes. Once the push reaches it, a bigger gap no longer gives a bigger push,
+the tools show SAT and the joint falls behind. Move the limit and watch the line meet the real load curve.</p>
+<div class="btns" id="capPresets">
+  <button data-l="1000">1000 (default)</button><button data-l="400" class="on">400 (run 5)</button><button data-l="300">300 (suggested)</button><button data-l="250">250</button>
+</div>
+<div class="ctrl" style="max-width:520px"><label for="cL"><span class="c">Torque_Limit register</span><span class="v" id="cLv"></span></label><input type="range" id="cL" min="200" max="1000" step="10" value="400"></div>
+<div class="grid2">
+  <div class="card"><div class="topbar"><b>Real load in one swing vs the SAT line</b><span class="real">REAL</span></div>
+    <canvas id="capReal" class="h260"></canvas>
+    <div class="kv" id="capKv"></div>
+  </div>
+  <div class="card"><div class="topbar"><b>What the joint would do at this limit</b><span class="sim">SIMULATED</span></div>
+    <canvas id="capSim" class="h260"></canvas>
+    <div class="kv" id="capSimKv"></div>
+  </div>
+</div>
+<p class="note">Left: the real load curves of runs 1 and 5 do not change with the slider. The numbers show where they
+<em>would start</em> to saturate; once saturated, a real run would lag and its load curve would change. Right: the model
+(P 16, D 32) with the same limit. In the model + lifts the arm. Shaded: SAT.</p>
+<div class="say"><b class="h">Say it this way</b>
+  <p>"The torque limit is a ceiling, not a dial. Below it nothing changes; at it, the joint gives up and falls behind."</p>
+  <p><b>Common misreading:</b> "SAT means P is too low." At the cap more P can't help: the motor already pushes as hard as it's allowed.</p>
+  <p><b>Safety:</b> at 300 or lower the shoulder may not be able to hold the arm up. Have learners support it with a hand.</p>
+</div>
+
+<!-- ============================================================ diagnosis -->
+<h2>Reading any run: what you see → which setting</h2>
+<div class="tablewrap"><table>
+  <tr><th>What you see in the log</th><th>What it means</th><th>What to try</th><th>Common wrong verdict</th></tr>
+  <tr><td>Big gap, <b>low</b> load, no SAT</td><td><b>Soft or slow:</b> the spring isn't pulling hard enough</td><td>Raise <span class="p">P</span>, or move more slowly</td><td>"Weak"</td></tr>
+  <tr><td>Big gap <b>with SAT</b></td><td><b>At the cap:</b> the motor pushes as hard as it's allowed</td><td>Raise the <span class="c">torque limit</span>, lighten the load or move more slowly</td><td>"Needs more P"</td></tr>
+  <tr><td>Overshoot, wobble or buzzing</td><td><b>Bouncy:</b> too little brake for this spring</td><td>Raise <span class="d">D</span>, or lower <span class="p">P</span></td><td>"The program is jittery"</td></tr>
+  <tr><td>Creeps slowly to the target, no overshoot</td><td><b>Sluggish:</b> too much brake</td><td>Lower <span class="d">D</span></td><td>"Too soft" (check P first)</td></tr>
+  <tr><td>Small gap, load well under the cap</td><td><b>Fine</b></td><td>Leave it</td><td>–</td></tr>
+</table></div>
+<p class="note">Reference data: five runs of <code>arm_forward_back.py</code> on the reference SO-ARM101 (LeRobot 0.6.2, same default gains
+as 0.7.1). Learners' numbers will differ: mark the pattern and the reasoning, not the exact values.</p>
+</main>
+
+<script>
+const DATA = [{"run":1,"label":"P 16, D 32 (default)","P":16,"D":32,"L":1000,"maxErr":8.1,"delayMs":133,"short":3.1,"lo":-16.9,"hi":20.2,"peak":33.6,"holdErr":3.67,"holdLoad":17.2,"tempMax":32,"t":[0.0,0.033,0.067,0.1,0.133,0.167,0.2,0.233,0.267,0.3,0.333,0.367,0.4,0.433,0.467,0.5,0.533,0.567,0.6,0.633,0.667,0.7,0.733,0.767,0.8,0.833,0.867,0.9,0.933,0.967,1.0,1.033,1.067,1.1,1.133,1.167,1.2,1.233,1.267,1.3,1.333,1.367,1.4,1.433,1.467,1.5,1.533,1.567,1.6,1.633,1.667,1.7,1.733,1.767,1.8,1.833,1.867,1.9,1.933,1.967,2.0,2.033,2.067,2.1,2.133,2.167,2.2,2.233,2.267,2.3,2.333,2.367,2.4,2.433,2.467,2.5,2.533,2.567,2.6,2.633,2.667,2.7,2.733,2.767,2.8,2.833,2.867,2.9,2.933,2.967,3.0],"tgt":[0.0,1.4,2.78,4.16,5.51,6.84,8.13,9.39,10.6,11.76,12.86,13.89,14.86,15.76,16.58,17.32,17.98,18.54,19.02,19.41,19.7,19.89,19.99,19.99,19.89,19.7,19.41,19.02,18.54,17.98,17.32,16.58,15.76,14.86,13.89,12.86,11.76,10.6,9.39,8.13,6.84,5.51,4.16,2.78,1.4,-0.0,-1.4,-2.78,-4.16,-5.51,-6.84,-8.13,-9.39,-10.6,-11.76,-12.86,-13.89,-14.86,-15.76,-16.58,-17.32,-17.98,-18.54,-19.02,-19.41,-19.7,-19.89,-19.99,-19.99,-19.89,-19.7,-19.41,-19.02,-18.54,-17.98,-17.32,-16.58,-15.76,-14.86,-13.89,-12.86,-11.76,-10.6,-9.39,-8.13,-6.84,-5.51,-4.16,-2.78,-1.4,0.0],"pos":[-2.73,-1.32,0.09,1.41,2.81,4.22,5.54,6.86,8.26,9.49,10.81,11.96,13.1,14.15,15.21,16.09,17.05,17.85,18.46,19.08,19.52,19.78,20.13,20.22,20.22,20.22,20.22,20.22,20.22,20.22,20.22,20.22,19.96,19.6,19.25,18.9,18.29,17.41,16.44,15.38,14.24,13.1,11.87,10.55,9.32,8.0,6.5,5.19,3.78,2.37,0.97,-0.35,-1.76,-3.17,-4.48,-5.71,-6.95,-8.09,-9.23,-10.37,-11.43,-12.4,-13.28,-13.98,-14.59,-15.21,-15.74,-16.18,-16.53,-16.7,-16.79,-16.79,-16.79,-16.79,-16.79,-16.79,-16.79,-16.61,-16.0,-15.3,-14.51,-13.54,-12.48,-11.52,-10.29,-9.14,-7.91,-6.68,-5.36,-4.13,-2.64],"load":[-6.0,-6.8,-4.0,-8.4,-6.0,-8.0,-5.2,-6.0,-5.6,-6.4,-4.8,-3.2,-5.2,-4.4,-4.0,-3.2,0.0,2.0,-2.0,0.0,2.4,-2.4,3.2,2.0,2.8,3.2,4.8,6.8,8.0,11.6,14.0,16.8,18.8,21.6,24.0,25.2,27.2,28.4,26.4,30.4,29.6,31.2,31.2,30.8,31.6,32.4,31.6,30.0,30.8,31.6,30.4,30.4,31.6,28.8,29.2,28.8,28.4,26.8,27.6,26.0,25.2,24.8,22.0,22.8,21.6,19.2,20.4,18.0,16.0,16.0,14.8,14.4,12.0,10.0,7.2,5.2,0.0,-3.6,-2.0,-4.4,-4.4,-4.4,-4.4,-5.6,-3.2,-6.0,-6.8,-6.4,-6.8,-7.2,-5.6]},{"run":2,"label":"P 8","P":8,"D":32,"L":1000,"maxErr":15.0,"delayMs":233,"short":8.1,"lo":-11.9,"hi":20.2,"peak":33.6,"holdErr":9.58,"holdLoad":21.8,"tempMax":37,"t":[0.0,0.033,0.067,0.1,0.133,0.167,0.2,0.233,0.267,0.3,0.333,0.367,0.4,0.433,0.467,0.5,0.533,0.567,0.6,0.633,0.667,0.7,0.733,0.767,0.8,0.833,0.867,0.9,0.933,0.967,1.0,1.033,1.067,1.1,1.133,1.167,1.2,1.233,1.267,1.3,1.333,1.367,1.4,1.433,1.467,1.5,1.533,1.567,1.6,1.633,1.667,1.7,1.733,1.767,1.8,1.833,1.867,1.9,1.933,1.967,2.0,2.033,2.067,2.1,2.133,2.167,2.2,2.233,2.267,2.3,2.333,2.367,2.4,2.433,2.467,2.5,2.533,2.567,2.6,2.633,2.667,2.7,2.733,2.767,2.8,2.833,2.867,2.9,2.933,2.967,3.0],"tgt":[0.0,1.4,2.78,4.16,5.51,6.84,8.13,9.39,10.6,11.76,12.86,13.89,14.86,15.76,16.58,17.32,17.98,18.54,19.02,19.41,19.7,19.89,19.99,19.99,19.89,19.7,19.41,19.02,18.54,17.98,17.32,16.58,15.76,14.86,13.89,12.86,11.76,10.6,9.39,8.13,6.84,5.51,4.16,2.78,1.4,-0.0,-1.4,-2.78,-4.16,-5.51,-6.84,-8.13,-9.39,-10.6,-11.76,-12.86,-13.89,-14.86,-15.76,-16.58,-17.32,-17.98,-18.54,-19.02,-19.41,-19.7,-19.89,-19.99,-19.99,-19.89,-19.7,-19.41,-19.02,-18.54,-17.98,-17.32,-16.58,-15.76,-14.86,-13.89,-12.86,-11.76,-10.6,-9.39,-8.13,-6.84,-5.51,-4.16,-2.78,-1.4,0.0],"pos":[-3.25,-1.93,-0.53,0.7,2.11,3.43,4.83,6.15,7.47,8.7,9.93,11.08,12.31,13.45,14.59,15.56,16.53,17.5,18.2,18.9,19.34,19.69,19.96,20.13,20.22,20.22,20.22,20.22,20.22,20.22,20.22,20.22,20.22,20.22,20.22,20.04,19.87,19.6,19.34,18.99,18.55,17.93,17.14,16.26,15.12,14.07,12.84,11.78,10.55,9.32,8.0,6.68,5.36,4.04,2.73,1.58,0.26,-0.88,-2.11,-3.25,-4.4,-5.36,-6.42,-7.21,-8.09,-8.79,-9.58,-10.2,-10.72,-11.08,-11.43,-11.6,-11.6,-11.6,-11.6,-11.6,-11.6,-11.6,-11.6,-11.6,-11.6,-11.6,-11.25,-10.64,-9.85,-8.97,-7.91,-6.95,-5.8,-4.57,-3.25],"load":[-5.8,-6.0,-6.4,-6.0,-6.6,-5.8,-6.2,-5.6,-5.8,-5.8,-4.8,-5.0,-5.4,-2.6,-4.4,-3.6,-2.6,-2.0,-1.8,2.0,0.0,0.0,0.0,-1.8,2.6,2.8,3.2,4.4,4.8,7.6,8.8,9.8,12.4,14.6,15.8,17.4,20.8,22.0,23.0,27.2,28.0,30.2,28.8,30.6,29.8,31.8,32.2,29.8,33.2,33.2,32.2,32.2,32.6,32.0,32.2,32.2,29.4,32.0,30.0,30.0,28.4,28.8,27.2,26.8,25.8,24.0,24.0,22.2,21.4,20.4,19.6,18.8,18.0,16.8,15.6,14.0,12.2,10.4,8.6,5.8,3.8,-1.8,-2.8,-2.8,0.0,-4.8,-4.8,-5.0,-5.8,-6.2,-5.2]},{"run":3,"label":"P 32","P":32,"D":32,"L":1000,"maxErr":5.3,"delayMs":100,"short":2.0,"lo":-18.0,"hi":20.2,"peak":38.4,"holdErr":2.11,"holdLoad":20.0,"tempMax":40,"t":[0.0,0.033,0.067,0.1,0.133,0.167,0.2,0.233,0.267,0.3,0.333,0.367,0.4,0.433,0.467,0.5,0.533,0.567,0.6,0.633,0.667,0.7,0.733,0.767,0.8,0.833,0.867,0.9,0.933,0.967,1.0,1.033,1.067,1.1,1.133,1.167,1.2,1.233,1.267,1.3,1.333,1.367,1.4,1.433,1.467,1.5,1.533,1.567,1.6,1.633,1.667,1.7,1.733,1.767,1.8,1.833,1.867,1.9,1.933,1.967,2.0,2.033,2.067,2.1,2.133,2.167,2.2,2.233,2.267,2.3,2.333,2.367,2.4,2.433,2.467,2.5,2.533,2.567,2.6,2.633,2.667,2.7,2.733,2.767,2.8,2.833,2.867,2.9,2.933,2.967,3.0],"tgt":[0.0,1.4,2.78,4.16,5.51,6.84,8.13,9.39,10.6,11.76,12.86,13.89,14.86,15.76,16.58,17.32,17.98,18.54,19.02,19.41,19.7,19.89,19.99,19.99,19.89,19.7,19.41,19.02,18.54,17.98,17.32,16.58,15.76,14.86,13.89,12.86,11.76,10.6,9.39,8.13,6.84,5.51,4.16,2.78,1.4,-0.0,-1.4,-2.78,-4.16,-5.51,-6.84,-8.13,-9.39,-10.6,-11.76,-12.86,-13.89,-14.86,-15.76,-16.58,-17.32,-17.98,-18.54,-19.02,-19.41,-19.7,-19.89,-19.99,-19.99,-19.89,-19.7,-19.41,-19.02,-18.54,-17.98,-17.32,-16.58,-15.76,-14.86,-13.89,-12.86,-11.76,-10.6,-9.39,-8.13,-6.84,-5.51,-4.16,-2.78,-1.4,0.0],"pos":[-2.11,-0.7,0.7,2.02,3.43,4.83,6.07,7.38,8.62,9.85,11.08,12.31,13.45,14.51,15.38,16.26,17.05,17.93,18.64,19.08,19.43,19.78,20.04,20.13,20.13,20.13,20.13,20.13,20.13,20.13,20.04,19.69,19.34,18.9,18.37,17.5,16.44,15.3,14.15,12.92,11.87,10.64,9.41,8.09,6.59,5.28,3.87,2.46,1.14,-0.18,-1.67,-2.99,-4.4,-5.8,-6.95,-8.18,-9.41,-10.55,-11.78,-12.84,-13.71,-14.51,-15.21,-15.82,-16.44,-17.05,-17.5,-17.85,-17.93,-17.93,-17.93,-17.93,-17.93,-17.93,-17.93,-17.93,-17.41,-16.79,-16.0,-15.21,-14.33,-13.36,-12.4,-11.25,-9.93,-8.7,-7.56,-6.24,-4.92,-3.6,-2.02],"load":[-6.4,-6.4,-6.0,-7.2,-6.8,-3.2,-7.6,-5.6,-7.2,-4.8,-5.6,-2.4,-4.8,-3.6,-4.4,-2.8,-3.6,-2.0,2.8,0.0,0.0,-2.0,2.4,2.8,3.2,4.0,6.4,10.0,12.8,18.8,21.6,24.0,28.0,32.0,35.2,35.2,33.2,34.4,33.2,35.6,34.8,37.2,36.8,36.8,35.6,36.0,36.8,34.4,36.0,37.6,35.2,35.2,34.8,33.2,32.8,34.8,32.0,33.2,29.6,28.4,27.6,29.2,27.2,26.0,24.8,22.4,22.8,20.0,19.6,20.0,18.8,17.2,13.2,9.6,4.4,-2.0,-2.0,-2.8,-2.4,-2.8,-4.0,-3.6,-6.8,-5.2,-5.2,-2.8,-8.0,-6.4,-6.8,-6.8,-4.8]},{"run":4,"label":"P 32, D 8","P":32,"D":8,"L":1000,"maxErr":5.3,"delayMs":100,"short":1.9,"lo":-18.1,"hi":20.1,"peak":37.1,"holdErr":1.97,"holdLoad":19.1,"tempMax":40,"t":[0.0,0.033,0.067,0.1,0.133,0.167,0.2,0.233,0.267,0.3,0.333,0.367,0.4,0.433,0.467,0.5,0.533,0.567,0.6,0.633,0.667,0.7,0.733,0.767,0.8,0.833,0.867,0.9,0.933,0.967,1.0,1.033,1.067,1.1,1.133,1.167,1.2,1.233,1.267,1.3,1.333,1.367,1.4,1.433,1.467,1.5,1.533,1.567,1.6,1.633,1.667,1.7,1.733,1.767,1.8,1.833,1.867,1.9,1.933,1.967,2.0,2.033,2.067,2.1,2.133,2.167,2.2,2.233,2.267,2.3,2.333,2.367,2.4,2.433,2.467,2.5,2.533,2.567,2.6,2.633,2.667,2.7,2.733,2.767,2.8,2.833,2.867,2.9,2.933,2.967,3.0],"tgt":[0.0,1.4,2.78,4.16,5.51,6.84,8.13,9.39,10.6,11.76,12.86,13.89,14.86,15.76,16.58,17.32,17.98,18.54,19.02,19.41,19.7,19.89,19.99,19.99,19.89,19.7,19.41,19.02,18.54,17.98,17.32,16.58,15.76,14.86,13.89,12.86,11.76,10.6,9.39,8.13,6.84,5.51,4.16,2.78,1.4,-0.0,-1.4,-2.78,-4.16,-5.51,-6.84,-8.13,-9.39,-10.6,-11.76,-12.86,-13.89,-14.86,-15.76,-16.58,-17.32,-17.98,-18.54,-19.02,-19.41,-19.7,-19.89,-19.99,-19.99,-19.89,-19.7,-19.41,-19.02,-18.54,-17.98,-17.32,-16.58,-15.76,-14.86,-13.89,-12.86,-11.76,-10.6,-9.39,-8.13,-6.84,-5.51,-4.16,-2.78,-1.4,0.0],"pos":[-2.11,-0.7,0.7,2.02,3.34,4.75,6.07,7.47,8.7,9.85,11.08,12.22,13.45,14.59,15.56,16.35,17.14,17.93,18.55,19.08,19.43,19.78,19.96,20.13,20.13,20.13,20.13,20.13,20.13,20.13,20.04,19.6,19.34,18.81,18.29,17.41,16.35,15.12,13.98,12.84,11.69,10.55,9.32,8.0,6.5,5.1,3.69,2.29,0.97,-0.35,-1.76,-3.17,-4.57,-5.89,-7.12,-8.35,-9.49,-10.72,-11.87,-12.92,-13.89,-14.68,-15.38,-16.0,-16.61,-17.23,-17.67,-17.93,-18.11,-18.11,-18.11,-18.11,-18.11,-18.11,-18.11,-18.02,-17.58,-16.88,-16.0,-15.12,-14.24,-13.36,-12.4,-11.34,-10.02,-8.7,-7.56,-6.33,-5.01,-3.69,-2.29],"load":[-5.8,-5.7,-4.6,-5.7,-6.7,-5.5,-5.7,-5.0,-5.7,-5.3,-5.9,-5.0,-4.2,-2.5,-2.4,1.7,-2.7,0.0,0.0,2.3,-1.7,0.0,-1.7,2.5,3.2,4.0,5.6,9.2,12.3,17.2,20.4,22.8,26.9,29.9,33.2,33.0,32.1,32.2,31.2,32.8,33.5,35.5,36.0,35.4,34.6,34.3,34.4,33.6,34.5,35.4,34.4,33.5,32.8,32.9,32.2,32.2,31.2,30.3,27.7,28.2,26.5,25.6,25.7,23.9,23.3,21.5,20.7,19.9,18.2,18.4,17.5,15.8,12.5,9.5,4.3,-1.9,-2.5,-3.3,-2.6,-1.7,-3.3,-4.2,-6.5,-5.3,-5.8,-4.8,-6.8,-5.7,-8.0,-5.2,-8.3]},{"run":5,"label":"P 32, D 8, limit 400","P":32,"D":8,"L":400,"maxErr":5.2,"delayMs":100,"short":1.7,"lo":-18.3,"hi":20.1,"peak":36.5,"holdErr":1.87,"holdLoad":18.2,"tempMax":40,"t":[0.0,0.033,0.067,0.1,0.133,0.167,0.2,0.233,0.267,0.3,0.333,0.367,0.4,0.433,0.467,0.5,0.533,0.567,0.6,0.633,0.667,0.7,0.733,0.767,0.8,0.833,0.867,0.9,0.933,0.967,1.0,1.033,1.067,1.1,1.133,1.167,1.2,1.233,1.267,1.3,1.333,1.367,1.4,1.433,1.467,1.5,1.533,1.567,1.6,1.633,1.667,1.7,1.733,1.767,1.8,1.833,1.867,1.9,1.933,1.967,2.0,2.033,2.067,2.1,2.133,2.167,2.2,2.233,2.267,2.3,2.333,2.367,2.4,2.433,2.467,2.5,2.533,2.567,2.6,2.633,2.667,2.7,2.733,2.767,2.8,2.833,2.867,2.9,2.933,2.967,3.0],"tgt":[0.0,1.4,2.78,4.16,5.51,6.84,8.13,9.39,10.6,11.76,12.86,13.89,14.86,15.76,16.58,17.32,17.98,18.54,19.02,19.41,19.7,19.89,19.99,19.99,19.89,19.7,19.41,19.02,18.54,17.98,17.32,16.58,15.76,14.86,13.89,12.86,11.76,10.6,9.39,8.13,6.84,5.51,4.16,2.78,1.4,-0.0,-1.4,-2.78,-4.16,-5.51,-6.84,-8.13,-9.39,-10.6,-11.76,-12.86,-13.89,-14.86,-15.76,-16.58,-17.32,-17.98,-18.54,-19.02,-19.41,-19.7,-19.89,-19.99,-19.99,-19.89,-19.7,-19.41,-19.02,-18.54,-17.98,-17.32,-16.58,-15.76,-14.86,-13.89,-12.86,-11.76,-10.6,-9.39,-8.13,-6.84,-5.51,-4.16,-2.78,-1.4,0.0],"pos":[-2.11,-0.7,0.61,2.02,3.34,4.75,6.15,7.47,8.7,9.85,11.08,12.22,13.45,14.51,15.56,16.44,17.14,17.85,18.55,19.08,19.43,19.78,19.96,20.13,20.13,20.13,20.13,20.13,20.13,20.13,19.96,19.6,19.25,18.81,18.29,17.32,16.26,15.03,13.89,12.75,11.6,10.46,9.14,7.82,6.42,5.01,3.69,2.29,0.88,-0.44,-2.02,-3.34,-4.66,-5.98,-7.21,-8.44,-9.67,-10.81,-12.04,-12.92,-13.89,-14.68,-15.38,-16.09,-16.7,-17.23,-17.67,-18.02,-18.2,-18.2,-18.29,-18.29,-18.29,-18.29,-18.29,-18.11,-17.58,-16.88,-16.0,-15.12,-14.33,-13.45,-12.4,-11.25,-9.93,-8.7,-7.56,-6.33,-5.01,-3.6,-2.02],"load":[-5.8,-5.8,-5.6,-5.5,-6.7,-5.6,-5.5,-4.9,-5.8,-5.2,-6.0,-4.9,-5.0,-2.2,-2.6,0.0,-2.6,-1.7,2.5,2.3,0.0,0.0,0.0,2.4,3.2,4.1,5.7,8.9,12.4,17.3,19.4,21.8,26.9,29.1,31.4,32.2,31.3,32.2,30.4,32.2,33.5,34.6,34.6,34.4,33.7,33.7,34.4,34.5,34.6,35.1,32.1,32.1,31.9,31.3,31.4,31.2,30.5,28.9,27.0,27.1,26.5,26.5,24.9,23.2,22.3,20.7,20.0,19.0,17.6,17.6,16.0,14.2,10.8,7.8,2.8,-1.9,-1.7,-2.4,-1.9,-2.5,-3.4,-4.1,-5.8,-4.6,-5.9,-5.0,-6.6,-7.3,-6.5,-6.4,-5.7]}];
+(function () {
+  "use strict";
+  const root = document.documentElement;
+  const $ = (id) => document.getElementById(id);
+  const css = (n) => getComputedStyle(root).getPropertyValue(n).trim();
+  const runCol = (r) => css("--r" + r);
+  const RUN = Object.fromEntries(DATA.map((d) => [d.run, d]));
+
+  try { const t = localStorage.getItem("step7-theme"); if (t) root.setAttribute("data-theme", t); } catch (e) {}
+  $("themeBtn").addEventListener("click", () => {
+    const dark = css("--bg").toLowerCase() === "#15171b";
+    root.setAttribute("data-theme", dark ? "light" : "dark");
+    try { localStorage.setItem("step7-theme", dark ? "light" : "dark"); } catch (e) {}
+    drawAllStatic();
+  });
+
+  // ---------------------------------------------------------------- drawing helpers
+  function fit(c) {
+    const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const w = Math.max(10, r.width), h = Math.max(10, r.height);
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const ctx = c.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    ctx.lineWidth = 1; ctx.setLineDash([]); ctx.globalAlpha = 1;
+    return { ctx, w, h };
+  }
+  function panel(ctx, rc, o) {
+    const X = (v) => rc.x + (v - o.x0) / (o.x1 - o.x0) * rc.w;
+    const Y = (v) => rc.y + rc.h - (v - o.y0) / (o.y1 - o.y0) * rc.h;
+    ctx.save(); ctx.beginPath(); ctx.rect(rc.x, rc.y, rc.w, rc.h); ctx.clip();
+    if (o.bands) {
+      ctx.fillStyle = css("--sat"); ctx.globalAlpha = 0.15; let s = -1;
+      for (let i = 0; i <= o.bands.flag.length; i++) {
+        if (i < o.bands.flag.length && o.bands.flag[i]) { if (s < 0) s = i; }
+        else if (s >= 0) { ctx.fillRect(X(o.bands.t[s]), rc.y, X(o.bands.t[i - 1]) - X(o.bands.t[s]) + 1, rc.h); s = -1; }
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+    (o.ticks || []).forEach((v) => { ctx.beginPath(); ctx.moveTo(rc.x, Y(v) + .5); ctx.lineTo(rc.x + rc.w, Y(v) + .5); ctx.stroke(); });
+    (o.lines || []).forEach((l) => { ctx.strokeStyle = l.color; ctx.lineWidth = l.width || 2; ctx.setLineDash(l.dash || []);
+      ctx.beginPath(); ctx.moveTo(rc.x, Y(l.y)); ctx.lineTo(rc.x + rc.w, Y(l.y)); ctx.stroke(); ctx.setLineDash([]);
+      if (l.label) { ctx.fillStyle = l.color; ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "bottom"; ctx.fillText(l.label, rc.x + rc.w - 4, Y(l.y) - 2); } });
+    (o.series || []).forEach((s) => { ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 2; ctx.setLineDash(s.dash || []);
+      ctx.globalAlpha = s.alpha || 1; ctx.lineJoin = "round"; ctx.beginPath();
+      s.x.forEach((xv, i) => { const px = X(xv), py = Y(s.y[i]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+      ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; });
+    if (o.cursor !== undefined) { ctx.strokeStyle = css("--ink"); ctx.lineWidth = 1; ctx.globalAlpha = .5;
+      ctx.beginPath(); ctx.moveTo(X(o.cursor), rc.y); ctx.lineTo(X(o.cursor), rc.y + rc.h); ctx.stroke(); ctx.globalAlpha = 1; }
+    (o.points || []).forEach((p) => { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), p.r || 6, 0, Math.PI * 2);
+      if (p.ring) { ctx.strokeStyle = p.color; ctx.lineWidth = 3; ctx.stroke(); } else { ctx.fillStyle = p.color; ctx.fill(); }
+      if (p.label) { ctx.fillStyle = css("--ink"); ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = p.left ? "right" : "left"; ctx.textBaseline = "middle"; ctx.fillText(p.label, X(p.x) + (p.left ? -14 : 10), Y(p.y) + (p.dy || 0)); } });
+    ctx.restore();
+    ctx.fillStyle = css("--muted"); ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    (o.ticks || []).forEach((v) => ctx.fillText(v + (o.unit || ""), rc.x - 5, Y(v)));
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    (o.xticks || []).forEach((v) => ctx.fillText(v + (o.xunit || ""), X(v), rc.y + rc.h + 4));
+    if (o.label) { ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(o.label, rc.x + 4, rc.y + 2); }
+    if (o.xlabel) { ctx.textAlign = "right"; ctx.textBaseline = "top"; ctx.fillText(o.xlabel, rc.x + rc.w, rc.y + rc.h + 18); }
+    return { X, Y };
+  }
+  function spring(ctx, x0, y0, x1, y1, coils, amp, color) {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + ux * L * .12, y0 + uy * L * .12);
+    for (let k = 0; k < coils * 2; k++) { const f = .12 + .76 * (k + .5) / (coils * 2), s = k % 2 ? -amp : amp;
+      ctx.lineTo(x0 + ux * L * f + nx * s, y0 + uy * L * f + ny * s); }
+    ctx.lineTo(x0 + ux * L * .88, y0 + uy * L * .88); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+
+  // ---------------------------------------------------------------- simplified model (same as so101_servo_knobs.html)
+  const KP = 0.27, KD = 0.0086, J = 0.0104, FR = 0.02, DT = 0.0005;
+  function simulate(P, D, L, W, target, seconds, warm) {
+    warm = warm || 0; let th = 0, w = 0, next = warm;
+    const o = { t: [], tgt: [], pos: [], load: [], sat: [] };
+    for (let i = 0, n = Math.round((warm + seconds) / DT); i < n; i++) {
+      const t = i * DT, tg = target(t - warm);
+      const act = Math.max(-L, Math.min(L, KP * P * (tg - th) - KD * D * w));
+      w += (act - W * Math.cos((th - 35) * Math.PI / 180) - FR * w) / J * DT; th += w * DT;
+      if (t >= next) { o.t.push(t - warm); o.tgt.push(tg); o.pos.push(th); o.load.push(Math.abs(act)); o.sat.push(Math.abs(act) >= 0.95 * L); next += 0.01; }
+    }
+    return o;
+  }
+
+  // ================================================================ replay
+  const selected = new Set([1, 2, 3]);
+  const chips = $("runChips");
+  DATA.forEach((d) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip";
+    b.innerHTML = `<i style="background:var(--r${d.run})"></i>Run ${d.run} · ${d.label}`;
+    b.addEventListener("click", () => { selected.has(d.run) ? selected.delete(d.run) : selected.add(d.run); syncChips(); });
+    b.dataset.run = d.run; chips.appendChild(b);
+  });
+  function syncChips() {
+    chips.querySelectorAll("button").forEach((b) => b.classList.toggle("off", !selected.has(+b.dataset.run)));
+    $("runTable").querySelectorAll("tr[data-run]").forEach((tr) => tr.classList.toggle("dim", !selected.has(+tr.dataset.run)));
+  }
+  DATA.forEach((d) => {
+    const tr = document.createElement("tr"); tr.dataset.run = d.run;
+    tr.innerHTML = `<td><span class="sw" style="background:var(--r${d.run})"></span>${d.run}</td><td>P ${d.P}, D ${d.D}, limit ${d.L}</td>
+      <td>${d.lo} .. +${d.hi}°</td><td>${d.maxErr}°</td><td>${d.delayMs} ms</td><td>${d.holdErr.toFixed(1)}° at ${d.holdLoad.toFixed(0)} %</td>
+      <td>${d.peak} %</td><td>0 %${d.L < 1000 ? " (line " + (0.095 * d.L).toFixed(1) + " %)" : ""}</td><td>${d.tempMax}</td>`;
+    $("runTable").appendChild(tr);
+  });
+  syncChips();
+
+  let playing = true, speed = 1, tNow = 0, lastTs = null;
+  $("playBtn").addEventListener("click", () => { playing = !playing; $("playBtn").textContent = playing ? "Pause" : "Play"; lastTs = null; });
+  $("speedSeg").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    speed = +b.dataset.s; $("speedSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  $("scrub").addEventListener("input", () => { tNow = +$("scrub").value; playing = false; $("playBtn").textContent = "Play"; });
+
+  const at = (d, key, t) => { const i = Math.max(0, Math.min(d.t.length - 1, Math.round(t * 30))); return d[key][i]; };
+
+  function drawReplay() {
+    // arm
+    let { ctx, w, h } = fit($("replayArm"));
+    const nSel = Math.max(1, selected.size), px = Math.min(70, w * .18), py = 34 + 16 * nSel, len = Math.max(60, Math.min(w - px - 30, (h - py - 8) / 0.97));
+    const scr = (deg) => (-deg - 35) * Math.PI / 180; // − lifts the arm on this calibration
+    ctx.fillStyle = css("--soft"); ctx.strokeStyle = css("--line");
+    ctx.fillRect(px - 20, py, 40, h - py - 4); ctx.strokeRect(px - 20, py, 40, h - py - 4);
+    ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + len + 20, py); ctx.stroke(); ctx.setLineDash([]);
+    const first = RUN[[...selected][0] || 1];
+    const tg = at(first, "tgt", tNow);
+    ctx.strokeStyle = css("--target"); ctx.lineWidth = 4; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + len * Math.cos(-scr(tg)), py + len * Math.sin(-scr(tg))); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineCap = "round";
+    DATA.filter((d) => selected.has(d.run)).forEach((d) => {
+      const a = scr(at(d, "pos", tNow));
+      ctx.strokeStyle = runCol(d.run); ctx.lineWidth = 9; ctx.globalAlpha = .9;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + len * Math.cos(-a), py + len * Math.sin(-a)); ctx.stroke();
+    });
+    ctx.globalAlpha = 1; ctx.lineCap = "butt";
+    ctx.fillStyle = css("--ink"); ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "12px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillStyle = css("--target"); ctx.fillText("target " + tg.toFixed(1) + "°", 8, 6);
+    let yy = 22;
+    DATA.filter((d) => selected.has(d.run)).forEach((d) => {
+      const e = at(d, "tgt", tNow) - at(d, "pos", tNow);
+      ctx.fillStyle = runCol(d.run); ctx.fillText(`run ${d.run}: gap ${e >= 0 ? "+" : ""}${e.toFixed(1)}°, load ${at(d, "load", tNow).toFixed(0)} %`, 8, yy); yy += 16;
+    });
+    ctx.fillStyle = css("--muted"); ctx.textAlign = "right"; ctx.textBaseline = "bottom"; ctx.fillText("level", px + len + 20, py - 2);
+    // chart
+    ({ ctx, w, h } = fit($("replayChart")));
+    const top = { x: 40, y: 6, w: w - 48, h: h * .5 }, bot = { x: 40, y: h * .5 + 24, w: w - 48, h: h * .5 - 50 };
+    const sel = DATA.filter((d) => selected.has(d.run));
+    panel(ctx, top, { x0: 0, x1: 3, y0: -24, y1: 24, ticks: [-20, 0, 20], unit: "°", label: "angle", cursor: tNow,
+      series: [{ x: first.t, y: first.tgt, color: css("--target"), dash: [5, 4] }, ...sel.map((d) => ({ x: d.t, y: d.pos, color: runCol(d.run), width: 2.4 }))] });
+    const lines = [{ y: 95, color: css("--cap"), label: "SAT (limit 1000)" }];
+    if (selected.has(5)) lines.push({ y: 38, color: css("--cap"), dash: [6, 4], label: "SAT (limit 400, run 5)" });
+    panel(ctx, bot, { x0: 0, x1: 3, y0: -15, y1: 100, ticks: [0, 50, 100], unit: "%", label: "load", cursor: tNow, lines,
+      xticks: [0, 1, 2, 3], xunit: " s", series: sel.map((d) => ({ x: d.t, y: d.load, color: runCol(d.run), width: 2.2 })) });
+  }
+
+  function loop(ts) {
+    if (playing) {
+      const dt = lastTs === null ? 0 : Math.min(.1, (ts - lastTs) / 1000);
+      tNow = (tNow + dt * speed) % 3; $("scrub").value = tNow.toFixed(2);
+    }
+    lastTs = ts; $("tLabel").textContent = "t = " + tNow.toFixed(2) + " s";
+    drawReplay(); requestAnimationFrame(loop);
+  }
+
+  // ================================================================ P: spring and predictor
+  const xs = DATA.map((d) => d.holdLoad / d.P), ys = DATA.map((d) => d.holdErr);
+  const K = xs.reduce((a, x, i) => a + x * ys[i], 0) / xs.reduce((a, x) => a + x * x, 0);
+  $("kLabel").textContent = K.toFixed(1);
+  const pPre = $("pPresets");
+  [2, 1, 3].forEach((r) => { const d = RUN[r], b = document.createElement("button"); b.type = "button";
+    b.innerHTML = `<span class="chip"><i style="background:var(--r${r})"></i>Run ${r}: P ${d.P}, ${d.holdLoad} % load</span>`;
+    b.addEventListener("click", () => { $("pP").value = d.P; $("pL").value = d.holdLoad; drawP(); }); pPre.appendChild(b); });
+  const bP = document.createElement("button"); bP.type = "button"; bP.textContent = "Predict: P 24, 19 % load";
+  bP.addEventListener("click", () => { $("pP").value = 24; $("pL").value = 19; drawP(); }); pPre.appendChild(bP);
+  ["pP", "pL"].forEach((id) => $(id).addEventListener("input", drawP));
+
+  function drawP() {
+    const P = +$("pP").value, L = +$("pL").value, gap = K * L / P;
+    $("pPv").textContent = P; $("pLv").textContent = L + " %"; $("pGap").textContent = gap.toFixed(1) + "°";
+    // sagging arm with spring
+    let { ctx, w, h } = fit($("springCanvas"));
+    const px = 40, py = h * .2, len = Math.min(w - 110, 330), a = Math.min(3 * gap, 60) * Math.PI / 180; // sag drawn 3x larger
+    ctx.fillStyle = css("--soft"); ctx.strokeStyle = css("--line"); ctx.fillRect(px - 18, py, 36, h - py - 4); ctx.strokeRect(px - 18, py, 36, h - py - 4);
+    ctx.strokeStyle = css("--target"); ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + len, py); ctx.stroke(); ctx.setLineDash([]);
+    const ex = px + len * Math.cos(a), ey = py + len * Math.sin(a);
+    spring(ctx, px + len, py, ex + 2, ey - 6, 5, Math.max(3, 10 - P / 8), css("--p"));
+    ctx.strokeStyle = css("--actual"); ctx.lineWidth = 11; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey); ctx.stroke(); ctx.lineCap = "butt";
+    const s = 10 + L * .6; ctx.fillStyle = css("--load"); ctx.fillRect(ex - s / 2, ey + 8, s, s * .75);
+    ctx.fillStyle = css("--ink"); ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = css("--ink"); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, len * .45, 0, a); ctx.stroke();
+    ctx.font = "bold 13px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillStyle = css("--ink"); ctx.fillText("gap " + gap.toFixed(1) + "°", px + (len * .45 + 8) * Math.cos(a / 2), py + (len * .45 + 8) * Math.sin(a / 2));
+    ctx.fillStyle = css("--p"); ctx.fillText("P " + P, px + len + 16, (py + ey) / 2);
+    ctx.fillStyle = css("--muted"); ctx.font = "11px system-ui, sans-serif"; ctx.textBaseline = "bottom"; ctx.fillText("sag drawn 3× larger", 8, h - 4);
+    ctx.fillStyle = css("--muted"); ctx.font = "12px system-ui, sans-serif"; ctx.textBaseline = "top";
+    ctx.fillText("target", px + len - 40, py - 18);
+    // scatter
+    ({ ctx, w, h } = fit($("scatterCanvas")));
+    const rc = { x: 44, y: 10, w: w - 56, h: h - 50 };
+    const gx = L / P, x1 = Math.max(3.2, gx * 1.1), y1 = Math.max(12, gap * 1.15);
+    const lineX = [0, x1], lineY = [0, K * x1];
+    panel(ctx, rc, { x0: 0, x1, y0: 0, y1, ticks: [0, 5, 10].filter((v) => v <= y1), unit: "°", xticks: [0, 1, 2, 3].filter((v) => v <= x1), xlabel: "holding load ÷ P",
+      series: [{ x: lineX, y: lineY, color: css("--muted"), dash: [6, 4], width: 1.5 }],
+      points: [...DATA.map((d, i) => ({ x: xs[i], y: ys[i], color: runCol(d.run), r: 7,
+        label: d.run === 2 ? "P 8" : d.run === 1 ? "P 16" : d.run === 3 ? "P 32 runs" : "", dy: d.run === 3 ? 16 : 0 })),
+        { x: gx, y: gap, color: css("--ink"), r: 9, ring: true, label: "your prediction", left: true }] });
+    ctx.fillStyle = css("--muted"); ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText("holding gap", 46, 12);
+  }
+
+  // ================================================================ D
+  let dMode = "real";
+  $("dSeg").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    dMode = b.dataset.m; $("dSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    $("dRealInfo").hidden = dMode !== "real"; $("dSimInfo").hidden = dMode !== "sim"; drawD(); }));
+  $("dD").addEventListener("input", drawD);
+  const jump = (t) => (t < 0.1 ? 0 : 20);
+  const sim32 = simulate(32, 32, 100, 0, jump, 1.2);
+  const overshoot = (s) => Math.max(0, Math.max(...s.pos) - 20);
+  function drawD() {
+    const { ctx, w, h } = fit($("dCanvas"));
+    const rc = { x: 40, y: 8, w: w - 50, h: h - 40 };
+    if (dMode === "real") {
+      const r3 = RUN[3], r4 = RUN[4];
+      panel(ctx, rc, { x0: 0, x1: 3, y0: -24, y1: 26, ticks: [-20, 0, 20], unit: "°", xticks: [0, 1, 2, 3], xunit: " s",
+        series: [{ x: r3.t, y: r3.tgt, color: css("--target"), dash: [5, 4] }, { x: r3.t, y: r3.pos, color: runCol(3), width: 4 }, { x: r4.t, y: r4.pos, color: runCol(4), width: 2, dash: [4, 3] }] });
+      $("dLegend").innerHTML = `<span><i class="dash" style="border-color:var(--target)"></i>target</span><span><i style="border-color:var(--r3)"></i>run 3 · D 32</span><span><i class="dash" style="border-color:var(--r4)"></i>run 4 · D 8</span>`;
+    } else {
+      const D = +$("dD").value, s = simulate(32, D, 100, 0, jump, 1.2);
+      $("dDv").textContent = D; $("dOver").textContent = overshoot(s).toFixed(1) + "°"; $("dOver32").textContent = overshoot(sim32).toFixed(1) + "°";
+      panel(ctx, rc, { x0: 0, x1: 1.2, y0: -3, y1: 42, ticks: [0, 20, 40], unit: "°", xticks: [0, 0.4, 0.8, 1.2], xunit: " s",
+        series: [{ x: s.t, y: s.tgt, color: css("--target"), dash: [5, 4] }, { x: sim32.t, y: sim32.pos, color: runCol(3), width: 2, alpha: .6 }, { x: s.t, y: s.pos, color: css("--d"), width: 3 }] });
+      $("dLegend").innerHTML = `<span><i class="dash" style="border-color:var(--target)"></i>target</span><span><i style="border-color:var(--r3)"></i>D 32 (reference)</span><span><i style="border-color:var(--d)"></i>D ${D} (slider)</span>`;
+    }
+  }
+
+  // ================================================================ torque limit
+  $("cL").addEventListener("input", () => { syncCapPresets(); drawCap(); });
+  $("capPresets").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { $("cL").value = b.dataset.l; syncCapPresets(); drawCap(); }));
+  function syncCapPresets() { $("capPresets").querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.l === +$("cL").value)); }
+  const swing = (t) => 20 * Math.sin(2 * Math.PI * t / 3);
+  function drawCap() {
+    const reg = +$("cL").value, limit = reg / 10, satLine = 0.95 * limit;
+    $("cLv").textContent = `${reg}  →  ${limit} %  →  SAT at ${satLine.toFixed(1)} %`;
+    let { ctx, w, h } = fit($("capReal"));
+    const rc = { x: 40, y: 8, w: w - 50, h: h - 40 };
+    const r1 = RUN[1], r5 = RUN[5];
+    panel(ctx, rc, { x0: 0, x1: 3, y0: -15, y1: 100, ticks: [0, 25, 50, 75, 100], unit: "%", xticks: [0, 1, 2, 3], xunit: " s",
+      bands: { t: r1.t, flag: r1.load.map((v, i) => Math.max(v, r5.load[i]) >= satLine) },
+      lines: [{ y: satLine, color: css("--cap"), width: 2.5, label: `SAT ${satLine.toFixed(1)} %` }],
+      series: [{ x: r1.t, y: r1.load, color: runCol(1), width: 2.4 }, { x: r5.t, y: r5.load, color: runCol(5), width: 2.4 }] });
+    const row = (d) => { const frac = d.load.filter((v) => v >= satLine).length / d.load.length, head = satLine - d.peak;
+      return `<span><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--r${d.run});margin-right:6px"></span>Run ${d.run} (peak ${d.peak} %)</span>` +
+        `<span>${head >= 0 ? `<span class="badge ok">headroom ${head.toFixed(1)} pts</span>` : `<span class="badge sat">SAT on ${Math.round(frac * 100)} % of the swing</span>`}</span>`; };
+    $("capKv").innerHTML = row(r1) + row(r5);
+    ({ ctx, w, h } = fit($("capSim")));
+    const s = simulate(16, 32, limit, 36, swing, 3, 3);
+    const top = { x: 40, y: 8, w: w - 50, h: h * .52 }, bot = { x: 40, y: h * .52 + 22, w: w - 50, h: h * .48 - 46 };
+    const bands = { t: s.t, flag: s.sat };
+    panel(ctx, top, { x0: 0, x1: 3, y0: -32, y1: 26, ticks: [-20, 0, 20], unit: "°", label: "angle", bands,
+      series: [{ x: s.t, y: s.tgt, color: css("--target"), dash: [5, 4] }, { x: s.t, y: s.pos, color: css("--actual"), width: 2.5 }] });
+    panel(ctx, bot, { x0: 0, x1: 3, y0: 0, y1: 50, ticks: [0, 25, 50], unit: "%", label: "load", bands, xticks: [0, 1, 2, 3], xunit: " s",
+      lines: [{ y: satLine, color: css("--cap"), width: 2 }], series: [{ x: s.t, y: s.load, color: css("--load"), width: 2.5 }] });
+    const satPct = 100 * s.sat.filter(Boolean).length / s.sat.length, top20 = Math.max(...s.pos);
+    $("capSimKv").innerHTML = `<span>SAT</span><span>${satPct > 0 ? `<span class="badge sat">${satPct.toFixed(0)} % of the swing</span>` : '<span class="badge ok">none</span>'}</span>` +
+      `<span>Top of the lift</span><span>${top20.toFixed(1)}° of +20° (model, + lifts)</span>`;
+  }
+
+  function drawAllStatic() { drawP(); drawD(); drawCap(); }
+  window.addEventListener("resize", drawAllStatic);
+  try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAllStatic); } catch (e) {}
+  drawAllStatic();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

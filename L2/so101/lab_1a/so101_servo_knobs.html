@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SO-101 Servo Knobs</title>
+<style>
+:root {
+  --bg: #f7f6f2; --surface: #ffffff; --ink: #1d1f23; --muted: #5d6470; --line: #d9d6cd;
+  --soft: #efede6; --accent: #2f6fd6;
+  --target: #8a8f98; --actual: #2f6fd6; --load: #c7731b; --sat: #d23c3c;
+  --p: #2e9b5a; --d: #7d4fc2; --cap: #d23c3c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171b; --surface: #1e2127; --ink: #eceef1; --muted: #a2a9b4; --line: #343943;
+    --soft: #262a31; --accent: #6ea2ff;
+    --target: #8f96a1; --actual: #6ea2ff; --load: #f0a04b; --sat: #ff6b6b;
+    --p: #4fc982; --d: #b08af0; --cap: #ff6b6b;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171b; --surface: #1e2127; --ink: #eceef1; --muted: #a2a9b4; --line: #343943;
+  --soft: #262a31; --accent: #6ea2ff;
+  --target: #8f96a1; --actual: #6ea2ff; --load: #f0a04b; --sat: #ff6b6b;
+  --p: #4fc982; --d: #b08af0; --cap: #ff6b6b;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 8px 0 8px; }
+h2 { font-size: 1.45rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 1.1rem; margin: 24px 0 6px; }
+p { margin: 8px 0 12px; }
+.lead { font-size: 1.12rem; color: var(--muted); max-width: 46em; }
+code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; }
+code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+  overflow-x: auto; font-size: .85rem; line-height: 1.5; margin: 8px 0 16px; }
+.p { color: var(--p); font-weight: 650; } .d { color: var(--d); font-weight: 650; }
+.c { color: var(--cap); font-weight: 650; } .t { color: var(--target); font-weight: 650; }
+.a { color: var(--actual); font-weight: 650; } .l { color: var(--load); font-weight: 650; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 16px 0; }
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 16px 0; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+@media (max-width: 760px) { .grid3, .grid2 { grid-template-columns: 1fr; } .grid4 { grid-template-columns: 1fr 1fr; } }
+.knob h3 { margin-top: 4px; }
+.knob .reg { color: var(--muted); font-size: .85rem; }
+.knob svg { width: 100%; height: 96px; display: block; margin: 4px 0 8px; }
+.tag { display: inline-block; font-size: .78rem; font-weight: 650; padding: 1px 8px; border-radius: 99px;
+  border: 1px solid currentColor; margin-bottom: 4px; }
+
+.rule { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--accent);
+  border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+.rule .f { font-size: 1.15rem; font-weight: 650; margin: 2px 0; }
+.note { color: var(--muted); font-size: .92rem; }
+.callout { background: var(--soft); border-radius: 8px; padding: 10px 14px; margin: 12px 0; font-size: .95rem; }
+
+.fig { margin: 12px 0; }
+.fig svg { width: 100%; height: auto; display: block; }
+.fig figcaption, .cap-text { font-size: .88rem; color: var(--muted); margin-top: 6px; }
+canvas { width: 100%; display: block; }
+.mini canvas { height: 150px; }
+.mini .title { font-weight: 650; font-size: .95rem; }
+.mini .sub { font-size: .85rem; color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: .95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .85rem; color: var(--muted); font-weight: 650; }
+.tablewrap { overflow-x: auto; }
+
+/* pipeline */
+.pipe { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 14px 0; }
+.pipe .box { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; font-size: .92rem; }
+.pipe .box b { display: block; font-size: 1rem; }
+.pipe .arrow { align-self: center; color: var(--muted); font-size: 1.3rem; }
+@media (max-width: 760px) { .pipe .arrow { transform: rotate(90deg); width: 100%; text-align: center; } }
+
+/* playground */
+.play { display: grid; grid-template-columns: 1fr 1.35fr; gap: 14px; }
+@media (max-width: 760px) { .play { grid-template-columns: 1fr; } }
+#armCanvas { height: 260px; }
+#trendCanvas { height: 260px; }
+.ctrls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 18px; margin-top: 14px; }
+@media (max-width: 760px) { .ctrls { grid-template-columns: 1fr; } }
+.ctrl label { display: flex; justify-content: space-between; font-size: .92rem; font-weight: 600; }
+.ctrl label span.v { font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
+.ctrl input[type=range] { width: 100%; accent-color: var(--accent); }
+.ctrl .hint { font-size: .8rem; color: var(--muted); }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+button { font: inherit; font-size: .88rem; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+
+.meter { margin: 12px 0 4px; }
+.meter .row { display: grid; grid-template-columns: 118px 1fr 64px; gap: 8px; align-items: center; font-size: .86rem; margin: 5px 0; }
+.meter .track { position: relative; height: 16px; background: var(--soft); border-radius: 4px; overflow: hidden; }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.meter .cut { position: absolute; top: 0; bottom: 0;
+  background: repeating-linear-gradient(45deg, var(--sat) 0 4px, transparent 4px 8px); opacity: .55; }
+.meter .capline { position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--cap); }
+.meter .num { text-align: right; font-family: ui-monospace, Consolas, monospace; }
+.verdict { margin-top: 10px; padding: 10px 14px; border-radius: 8px; font-weight: 600; background: var(--soft); }
+.verdict.bad { background: color-mix(in srgb, var(--sat) 18%, var(--surface)); }
+.verdict.ok { background: color-mix(in srgb, var(--p) 18%, var(--surface)); }
+.satlight { display: inline-block; padding: 1px 8px; border-radius: 5px; font-weight: 700; font-size: .8rem;
+  background: var(--soft); color: var(--muted); }
+.satlight.on { background: var(--sat); color: #fff; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .82rem; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 5px; }
+.legend i.dash { border-top-style: dashed; }
+.themebtn { float: right; }
+</style>
+</head>
+<body>
+<main>
+
+<button class="themebtn" id="themeBtn" type="button" aria-label="Switch light or dark theme">Light / dark</button>
+<p class="note">Lab 1A · Beginner explainer</p>
+<h1>The three servo knobs: stiffness, damping and the torque limit</h1>
+<p class="lead">Every joint of the SO-101 has a small STS3215 servo motor. Each servo has a tiny
+controller inside that keeps trying to move the joint to where your program told it to go.
+Three settings decide <em>how</em> it tries. This page explains them with pictures, real numbers from
+the lab arm, and a simulator you can play with.</p>
+
+<!-- ============================================================ words -->
+<h2>First, four words</h2>
+<div class="grid4">
+  <div class="card"><b class="t">Target</b><br>Where the program <em>tells</em> the joint to be.<br><span class="note">Servo register <code>Goal_Position</code></span></div>
+  <div class="card"><b class="a">Position</b><br>Where the joint <em>actually</em> is right now.<br><span class="note"><code>Present_Position</code></span></div>
+  <div class="card"><b>Gap (error)</b><br>Target − position. How far behind the joint is.</div>
+  <div class="card"><b class="l">Load %</b><br>How hard the motor is pushing. 100 % is the motor's full strength (about 1.9 N·m).</div>
+</div>
+
+<!-- ============================================================ knobs -->
+<h2>The three knobs, as everyday objects</h2>
+<div class="grid3">
+  <div class="card knob">
+    <span class="tag p">P · stiffness</span>
+    <svg viewBox="0 0 220 96" aria-label="A spring pulling a ball toward a target line">
+      <line x1="10" y1="20" x2="10" y2="76" stroke="var(--target)" stroke-width="3" stroke-dasharray="5 4"/>
+      <text x="16" y="16" font-size="11" fill="var(--muted)">target</text>
+      <polyline points="10,48 30,48 40,32 56,64 72,32 88,64 104,32 120,64 130,48 160,48"
+        fill="none" stroke="var(--p)" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="176" cy="48" r="16" fill="var(--actual)"/>
+      <text x="176" y="88" font-size="11" text-anchor="middle" fill="var(--muted)">joint</text>
+    </svg>
+    <h3>A spring</h3>
+    <p>It pulls the joint toward the target. <b>The bigger the gap, the harder it pulls.</b>
+    A higher P is a stronger spring.</p>
+    <p class="reg">Register <code>P_Coefficient</code> · LeRobot sets 16</p>
+  </div>
+  <div class="card knob">
+    <span class="tag d">D · damping</span>
+    <svg viewBox="0 0 220 96" aria-label="A shock absorber">
+      <rect x="20" y="30" width="110" height="36" rx="5" fill="none" stroke="var(--d)" stroke-width="3"/>
+      <rect x="24" y="34" width="70" height="28" fill="var(--d)" opacity=".18"/>
+      <line x1="94" y1="34" x2="94" y2="62" stroke="var(--d)" stroke-width="5"/>
+      <line x1="94" y1="48" x2="190" y2="48" stroke="var(--d)" stroke-width="4"/>
+      <line x1="6" y1="48" x2="20" y2="48" stroke="var(--d)" stroke-width="4"/>
+      <path d="M150 28 l14 -8 M150 28 l14 8 M150 28 h40" stroke="var(--muted)" stroke-width="2" fill="none"/>
+      <text x="150" y="86" font-size="11" fill="var(--muted)">resists speed</text>
+    </svg>
+    <h3>A shock absorber</h3>
+    <p>It pushes <em>against motion</em>. <b>The faster the joint moves, the harder it brakes.</b>
+    It stops the spring from overshooting and bouncing.</p>
+    <p class="reg">Register <code>D_Coefficient</code> · LeRobot sets 32</p>
+  </div>
+  <div class="card knob">
+    <span class="tag c">Torque limit · SAT</span>
+    <svg viewBox="0 0 220 96" aria-label="Bars reaching up to a ceiling line">
+      <line x1="10" y1="30" x2="210" y2="30" stroke="var(--cap)" stroke-width="3"/>
+      <text x="12" y="22" font-size="11" fill="var(--cap)">limit</text>
+      <rect x="30" y="62" width="26" height="28" fill="var(--load)"/>
+      <rect x="76" y="44" width="26" height="46" fill="var(--load)"/>
+      <rect x="122" y="30" width="26" height="60" fill="var(--load)"/>
+      <rect x="122" y="6" width="26" height="24" fill="none" stroke="var(--sat)" stroke-dasharray="3 3"/>
+      <rect x="168" y="30" width="26" height="60" fill="var(--load)"/>
+      <rect x="168" y="0" width="26" height="30" fill="none" stroke="var(--sat)" stroke-dasharray="3 3"/>
+      <text x="158" y="48" font-size="11" fill="#fff" font-weight="700">SAT</text>
+    </svg>
+    <h3>A strength cap</h3>
+    <p>It is the most the motor is <em>allowed</em> to push. Whatever P and D ask for, the push is cut
+    off at this line. When the motor is at the line, the tools show <b class="c">SAT</b> (saturated).</p>
+    <p class="reg">Register <code>Torque_Limit</code> · 1000 = 100 %</p>
+  </div>
+</div>
+
+<h3>How the servo decides its push, about a thousand times a second</h3>
+<div class="pipe">
+  <div class="box"><b>1. Measure the gap</b>gap = target − position</div>
+  <div class="arrow">→</div>
+  <div class="box"><b class="p">2. Spring push</b>P × gap</div>
+  <div class="arrow">→</div>
+  <div class="box"><b class="d">3. Subtract the brake</b>− D × speed</div>
+  <div class="arrow">→</div>
+  <div class="box"><b class="c">4. Apply the cap</b>never more than the torque limit</div>
+  <div class="arrow">→</div>
+  <div class="box"><b>5. Motor pushes</b>this is the <span class="l">load %</span> you see</div>
+</div>
+<div class="rule">
+  <div class="f">push = <span class="p">P × gap</span> − <span class="d">D × speed</span>, &nbsp;cut off at the <span class="c">torque limit</span></div>
+  <div class="note">That one line is the whole relationship. The three examples below each look at one part of it.</div>
+</div>
+
+<!-- ============================================================ example 1 -->
+<h2>Example 1 · P (stiffness): holding the arm up</h2>
+<p>The shoulder has to hold up the weight of the whole arm. Gravity pulls it down all the time. The
+spring (P) can only push when there is a gap, so <b>the arm sags a little below its target</b> until
+the spring push equals the weight.</p>
+
+<div class="grid2">
+  <figure class="fig card">
+    <svg viewBox="0 0 320 210" aria-label="Arm sagging below its target, with a spring pulling it up">
+      <rect x="28" y="110" width="40" height="80" rx="6" fill="var(--soft)" stroke="var(--line)"/>
+      <line x1="48" y1="110" x2="278" y2="110" stroke="var(--target)" stroke-width="4" stroke-dasharray="8 6"/>
+      <text x="200" y="100" font-size="13" fill="var(--target)" font-weight="650">target</text>
+      <line x1="48" y1="110" x2="270" y2="157" stroke="var(--actual)" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="48" cy="110" r="9" fill="var(--ink)"/>
+      <text x="120" y="160" font-size="13" fill="var(--actual)" font-weight="650">real position</text>
+      <path d="M150 110 A102 102 0 0 1 148 131" fill="none" stroke="var(--ink)" stroke-width="2"/>
+      <text x="158" y="128" font-size="13" fill="var(--ink)" font-weight="650">gap</text>
+      <polyline points="276,112 276,116 286,120 266,126 286,132 266,138 286,144 276,148 274,151"
+        fill="none" stroke="var(--p)" stroke-width="3" stroke-linejoin="round"/>
+      <text x="292" y="134" font-size="13" fill="var(--p)" font-weight="650">P</text>
+      <rect x="256" y="163" width="28" height="22" rx="3" fill="var(--load)"/>
+      <line x1="270" y1="185" x2="270" y2="204" stroke="var(--load)" stroke-width="3"/>
+      <path d="M263 197 l7 9 l7 -9" fill="none" stroke="var(--load)" stroke-width="3"/>
+      <text x="200" y="200" font-size="13" fill="var(--load)" font-weight="650">gravity</text>
+    </svg>
+    <figcaption>The spring (P) stretches across the gap. It stops sagging when spring push = weight.</figcaption>
+  </figure>
+
+  <figure class="fig card">
+    <svg viewBox="0 0 320 210" aria-label="Bar chart: P 8 gives 15.0 degrees error, P 16 gives 8.1, P 32 gives 5.3">
+      <text x="10" y="20" font-size="13" fill="var(--ink)" font-weight="650">Biggest gap during the swing (real arm)</text>
+      <g font-size="13" fill="var(--ink)">
+        <text x="10" y="62">P 8</text>
+        <rect x="62" y="46" width="224" height="24" rx="3" fill="var(--p)" opacity=".45"/>
+        <text x="236" y="63" font-weight="650">15.0°</text>
+        <text x="10" y="112">P 16</text>
+        <rect x="62" y="96" width="121" height="24" rx="3" fill="var(--p)" opacity=".7"/>
+        <text x="190" y="113" font-weight="650">8.1°</text>
+        <text x="10" y="162">P 32</text>
+        <rect x="62" y="146" width="79" height="24" rx="3" fill="var(--p)"/>
+        <text x="148" y="163" font-weight="650">5.3°</text>
+      </g>
+      <text x="10" y="200" font-size="11.5" fill="var(--muted)">Peak load stayed about 34 % in all three runs.</text>
+    </svg>
+    <figcaption>Reference runs of Step 7 on the lab arm (shoulder_lift, ±20° swing in 3 s).</figcaption>
+  </figure>
+</div>
+
+<div class="rule">
+  <div class="f">gap needed ≈ weight ÷ P</div>
+  <div class="note">The arm weighs the same in all three runs, so the motor needs the same push (about 34 %).
+  A weak spring (P 8) has to stretch further to make that push: a bigger gap. A strong spring (P 32) needs
+  only a small gap.</div>
+</div>
+<div class="callout"><b>Beginner tip:</b> a big gap with a <em>low</em> load means the joint is
+<b>soft (slow)</b>, not weak. The motor has plenty of strength left, but the spring isn't asking for it.
+The fix is a higher P, not a stronger motor.</div>
+<p class="note">Why doesn't doubling P from 16 to 32 halve the gap exactly? Friction and the program's own
+delay (it sends a new target 30 times a second) add a bit of gap that P can't remove.</p>
+
+<!-- ============================================================ example 2 -->
+<h2>Example 2 · D (damping): a quick jump</h2>
+<p>A spring on its own bounces. Pull a weight on a spring and let go: it shoots past and wobbles. D is
+the brake that calms that down. To see it, make the joint <b>jump</b> from 0° to 20° in one go.
+These four graphs come from the simulator further down this page, with the same P (16) and different D.</p>
+<div class="grid4" id="dGrid"></div>
+<div class="legend"><span><i class="dash" style="border-color:var(--target)"></i>target</span><span><i style="border-color:var(--actual)"></i>position</span></div>
+<div class="rule">
+  <div class="f">More P needs more D</div>
+  <div class="note">A stronger spring snaps harder, so it needs a stronger brake to stop bouncing. Too much D
+  makes the joint slow and sluggish. Too little makes it overshoot, or buzz and shake. LeRobot uses P 16 with D 32.
+  The servo's factory P was 32, which made some arms shake.</div>
+</div>
+<div class="callout"><b>On the real arm:</b> in the slow Step 5 swing (±20° over 3 s), D 8 looked the same as D 32.
+The swing is so gentle that there is little speed to brake. D matters for fast moves and sudden stops.</div>
+
+<!-- ============================================================ example 3 -->
+<h2>Example 3 · Torque limit: lowering the cap from 100 % to 30 %</h2>
+<p>The same shoulder swing, twice. On the left the cap is at full strength. On the right it is at 30 %
+(<code>--torque_limit 300</code>). The <b>bottom graph</b> shows how hard the motor pushes. The red line is the cap.</p>
+<div class="grid2" id="capGrid"></div>
+<div class="legend"><span><i class="dash" style="border-color:var(--target)"></i>target</span><span><i style="border-color:var(--actual)"></i>position</span><span><i style="border-color:var(--load)"></i>load %</span><span><i style="border-color:var(--cap)"></i>cap (torque limit)</span><span><i style="border-color:var(--sat);border-top-width:8px;opacity:.35"></i>SAT</span></div>
+
+<p>What you see on the right:</p>
+<ul>
+  <li><b>While lifting the arm up</b>, the motor needs more than 30 %. It hits the cap (<span class="c">SAT</span>),
+  can't push any harder, and <b>falls behind</b>. The top of the swing is not reached.</li>
+  <li><b>On the way down</b>, gravity helps, the push drops below the cap, and the joint follows normally again.</li>
+  <li><b>Below the cap nothing changes.</b> P and D work exactly as before. The cap only cuts off the top.</li>
+</ul>
+<div class="rule">
+  <div class="f">The cap does nothing until the push reaches it. Then the spring stops helping.</div>
+  <div class="note">Once at the cap, a bigger gap no longer means a bigger push. That is why a saturated joint
+  falls behind. Roughly, the gap at which the cap kicks in is <b>torque limit ÷ P</b>, so a stiffer joint (high P)
+  reaches the cap at a smaller gap.</div>
+</div>
+<div class="tablewrap"><table>
+  <tr><th>Cap (torque limit)</th><th>SAT shows at</th><th>On the real lab arm (peak load ~34–37 %)</th></tr>
+  <tr><td>1000 (100 %, default)</td><td>95 % load</td><td>Lots of headroom. Never saturated.</td></tr>
+  <tr><td>400 (40 %)</td><td>38 % load</td><td>Peak 36.5 %: just inside. Tracked as normal, with very little to spare.</td></tr>
+  <tr><td>300 (30 %)</td><td>28.5 % load</td><td>Over the cap while lifting: SAT, lag, short swing.</td></tr>
+  <tr><td>Gripper (always 500)</td><td>~48 % load</td><td>LeRobot caps the gripper at 50 % so it can't burn out when it squeezes.</td></tr>
+</table></div>
+<p class="note">The tools mark SAT at 95 % of the cap, because a motor at its limit never reads exactly 100 % of it.</p>
+<div class="callout"><b>Why lower it?</b> A low cap makes the arm <b>gentle</b>: if it bumps into you or an object, it
+pushes with at most 30 %, and the motor stays cooler. <b>The price:</b> less strength for fast moves or carrying things.
+If holding the arm still needs more than the cap, the arm sinks. <b>Hold the arm when you first lower the limit.</b></div>
+
+<!-- ============================================================ playground -->
+<h2>Try it yourself: the servo simulator</h2>
+<p>A single joint (like the shoulder) holding a weight against gravity. Move the sliders and watch the arm,
+the graph and the push bars. Try the buttons first.</p>
+
+<div class="btns" id="presets">
+  <button data-p="16" data-d="32" data-l="100" data-w="36" data-m="swing">LeRobot default</button>
+  <button data-p="8"  data-d="32" data-l="100" data-w="36" data-m="swing">Soft spring (P 8)</button>
+  <button data-p="32" data-d="32" data-l="100" data-w="36" data-m="swing">Stiff spring (P 32)</button>
+  <button data-p="16" data-d="0"  data-l="100" data-w="0"  data-m="step">No brake (D 0)</button>
+  <button data-p="16" data-d="120" data-l="100" data-w="0" data-m="step">Too much brake (D 120)</button>
+  <button data-p="16" data-d="32" data-l="30" data-w="36" data-m="swing">Low cap (30 %)</button>
+  <button data-p="16" data-d="32" data-l="30" data-w="55" data-m="hold">Heavy object, cap 30 %</button>
+</div>
+
+<div class="play">
+  <div class="card">
+    <canvas id="armCanvas" aria-label="Animated arm"></canvas>
+    <div class="meter" id="meter">
+      <div class="row"><span class="p">Spring push</span><div class="track"><div class="fill" id="mP" style="background:var(--p)"></div></div><span class="num" id="nP"></span></div>
+      <div class="row"><span class="d">Brake</span><div class="track"><div class="fill" id="mD" style="background:var(--d)"></div></div><span class="num" id="nD"></span></div>
+      <div class="row"><span>Wanted push</span><div class="track"><div class="fill" id="mW" style="background:var(--muted)"></div><div class="cut" id="mCut"></div><div class="capline" id="mCap"></div></div><span class="num" id="nW"></span></div>
+      <div class="row"><span class="l">Actual push</span><div class="track"><div class="fill" id="mA" style="background:var(--load)"></div><div class="capline" id="mCap2"></div></div><span class="num" id="nA"></span></div>
+    </div>
+    <div class="note">Gap <b class="mono" id="nGap"></b> &nbsp;·&nbsp; <span class="satlight" id="satLight">SAT</span> &nbsp;·&nbsp; Red line = cap. Striped = push that got cut off.</div>
+  </div>
+  <div class="card">
+    <canvas id="trendCanvas" aria-label="Graph of target, position and load over time"></canvas>
+    <div class="legend"><span><i class="dash" style="border-color:var(--target)"></i>target</span><span><i style="border-color:var(--actual)"></i>position</span><span><i style="border-color:var(--load)"></i>load %</span><span><i style="border-color:var(--cap)"></i>cap</span></div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+</div>
+
+<div class="ctrls">
+  <div class="ctrl"><label for="sP"><span class="p">P · stiffness</span><span class="v" id="vP"></span></label>
+    <input type="range" id="sP" min="0" max="64" step="1"><div class="hint">Spring strength. LeRobot default 16.</div></div>
+  <div class="ctrl"><label for="sD"><span class="d">D · damping</span><span class="v" id="vD"></span></label>
+    <input type="range" id="sD" min="0" max="160" step="1"><div class="hint">Brake strength. LeRobot default 32.</div></div>
+  <div class="ctrl"><label for="sL"><span class="c">Torque limit (cap)</span><span class="v" id="vL"></span></label>
+    <input type="range" id="sL" min="0" max="100" step="1"><div class="hint">Most the motor may push. Register value = % × 10.</div></div>
+  <div class="ctrl"><label for="sW"><span class="l">Weight on the joint</span><span class="v" id="vW"></span></label>
+    <input type="range" id="sW" min="0" max="60" step="1"><div class="hint">Push needed to hold the arm straight out. 36 % gives a peak load near the real shoulder (about 34 %).</div></div>
+</div>
+<div class="btns">
+  <span class="seg" id="modeSeg">
+    <button data-m="swing">Swing ±20°</button><button data-m="step">Jump ±20°</button><button data-m="hold">Hold still</button>
+  </span>
+  <button id="pauseBtn" type="button">Pause</button>
+</div>
+<p class="note">This is a simplified model made for learning. The shapes match the real arm, but the numbers
+won't match your arm exactly, and the slider units are not the servo's own units.</p>
+
+<!-- ============================================================ cheat sheet -->
+<h2>Cheat sheet: what you see → which knob</h2>
+<div class="tablewrap"><table>
+  <tr><th>What you see in the log</th><th>What it means</th><th>Try</th></tr>
+  <tr><td>Big gap, <b>low</b> load, no SAT</td><td><b>Soft / slow.</b> The spring isn't pulling hard enough.</td><td>Raise <span class="p">P</span>, or move more slowly</td></tr>
+  <tr><td>Big gap <b>with SAT</b></td><td><b>At the cap.</b> The motor is pushing as hard as it's allowed.</td><td>Raise the <span class="c">torque limit</span>, lighten the load, or move more slowly</td></tr>
+  <tr><td>Overshoots the target, wobbles, buzzes</td><td><b>Bouncy.</b> Not enough brake for this spring.</td><td>Raise <span class="d">D</span>, or lower <span class="p">P</span></td></tr>
+  <tr><td>Creeps slowly to the target, no overshoot</td><td><b>Sluggish.</b> Too much brake.</td><td>Lower <span class="d">D</span></td></tr>
+  <tr><td>Small gap, load well under the cap</td><td><b>Fine.</b></td><td>Leave it</td></tr>
+</table></div>
+
+<!-- ============================================================ real arm -->
+<h2>Try it on the real arm (Lab 1A, Step 7)</h2>
+<p>Run these from your working folder in PowerShell, after setting <code>$py</code> in Step 0. Change <b>one</b>
+knob, run the swing test, compare with the default run, then put the default back.</p>
+<pre>& $py .\lab_1a\tool\so101_cli.py gains                                              # show current knobs
+& $py .\lab_1a\tool\so101_cli.py gains shoulder_lift --p 8 --save                   # Example 1: soft spring
+& $py .\lab_1a\tool\so101_cli.py gains shoulder_lift --d 8 --save                   # Example 2: less brake
+& $py .\lab_1a\tool\so101_cli.py gains shoulder_lift --torque_limit 300 --save      # Example 3: cap at 30 %
+& $py .\lab_1a\tool\arm_forward_back.py                                             # run the swing test (Step 5)
+& $py .\lab_1a\tool\so101_cli.py gains shoulder_lift --p 16 --d 32 --torque_limit 1000 --save   # back to default</pre>
+<p class="note">Saved knobs stack up in <code>.\lab_1a\tool\gains.json</code>. Put the default back before the next
+experiment, or delete that file to return to LeRobot's defaults on every joint.
+With the cap at 30 %, support the arm with your hand before you run the test.</p>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- theme toggle ----------
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem("so101-theme"); if (saved) root.setAttribute("data-theme", saved); } catch (e) {}
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const dark = getComputedStyle(root).getPropertyValue("--bg").trim().toLowerCase() === "#15171b";
+    const next = dark ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("so101-theme", next); } catch (e) {}
+    redrawStatic();
+  });
+  const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+
+  // ---------- joint model ----------
+  // Angle in degrees (+ = lifting), push in % of full motor strength.
+  // 0 deg = arm hanging 35 deg below level, so lifting it (+) needs more push. Tuned so P 8/16/32
+  // give gaps close to the real arm (15 / 8 / 5 deg), peak load ~33 %, and D 32 is well damped.
+  const KP = 0.27, KD = 0.0086, J = 0.0104, FRICTION = 0.02, DT = 0.0005;
+
+  function newJoint(angle) { return { th: angle || 0, w: 0 }; }
+
+  function stepJoint(s, k, target) {
+    const gap = target - s.th;
+    const push = KP * k.P * gap;
+    const brake = KD * k.D * s.w;
+    const wanted = push - brake;
+    const actual = Math.max(-k.L, Math.min(k.L, wanted));
+    const gravity = k.W * Math.cos((s.th - 35) * Math.PI / 180);
+    const acc = (actual - gravity - FRICTION * s.w) / J;
+    s.w += acc * DT;
+    s.th += s.w * DT;
+    if (s.th > 100) { s.th = 100; if (s.w > 0) s.w = 0; }
+    if (s.th < -55) { s.th = -55; if (s.w < 0) s.w = 0; }
+    const sat = k.L <= 0 ? true : Math.abs(actual) >= 0.95 * k.L;
+    return { gap, push, brake, wanted, actual, sat };
+  }
+
+  const TARGETS = {
+    swing: (t) => 20 * Math.sin(2 * Math.PI * t / 3),
+    step: (t) => ((t % 4) < 2 ? 20 : -20),
+    hold: () => 0,
+  };
+
+  // Run the model and keep one sample every `every` seconds.
+  function simulate(k, targetFn, seconds, opts) {
+    const o = Object.assign({ warm: 0, start: 0, every: 0.01 }, opts || {});
+    const s = newJoint(o.start);
+    const out = { t: [], tgt: [], pos: [], load: [], sat: [] };
+    const total = o.warm + seconds;
+    let next = o.warm;
+    for (let t = 0; t <= total; t += DT) {
+      const tgt = targetFn(t - o.warm);
+      const r = stepJoint(s, k, tgt);
+      if (t >= next) {
+        out.t.push(t - o.warm); out.tgt.push(tgt); out.pos.push(s.th);
+        out.load.push(Math.abs(r.actual)); out.sat.push(r.sat);
+        next += o.every;
+      }
+    }
+    return out;
+  }
+
+  // ---------- canvas helpers ----------
+  function fit(c) {
+    const r = c.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(10, r.width), h = Math.max(10, r.height);
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    }
+    const ctx = c.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  // Draw one panel of a chart into rect {x,y,w,h}.
+  function panel(ctx, rect, o) {
+    const { x, y, w, h } = rect;
+    const X = (v) => x + (v - o.x0) / (o.x1 - o.x0) * w;
+    const Y = (v) => y + h - (v - o.y0) / (o.y1 - o.y0) * h;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    // saturated bands
+    if (o.bands) {
+      ctx.fillStyle = css("--sat"); ctx.globalAlpha = 0.16;
+      const tt = o.bands.t, flag = o.bands.flag;
+      let startI = -1;
+      for (let i = 0; i <= flag.length; i++) {
+        if (i < flag.length && flag[i]) { if (startI < 0) startI = i; }
+        else if (startI >= 0) { ctx.fillRect(X(tt[startI]), y, X(tt[i - 1]) - X(tt[startI]) + 1, h); startI = -1; }
+      }
+      ctx.globalAlpha = 1;
+    }
+    // grid
+    ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+    (o.ticks || []).forEach((v) => { ctx.beginPath(); ctx.moveTo(x, Y(v) + .5); ctx.lineTo(x + w, Y(v) + .5); ctx.stroke(); });
+    // reference lines
+    (o.lines || []).forEach((ln) => {
+      ctx.strokeStyle = ln.color; ctx.lineWidth = ln.width || 2; ctx.setLineDash(ln.dash || []);
+      ctx.beginPath(); ctx.moveTo(x, Y(ln.y)); ctx.lineTo(x + w, Y(ln.y)); ctx.stroke(); ctx.setLineDash([]);
+    });
+    // series
+    o.series.forEach((s) => {
+      ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 2; ctx.setLineDash(s.dash || []);
+      ctx.lineJoin = "round"; ctx.beginPath();
+      for (let i = 0; i < s.x.length; i++) {
+        const px = X(s.x[i]), py = Y(s.y[i]);
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    });
+    ctx.restore();
+    // tick labels
+    ctx.fillStyle = css("--muted"); ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    (o.ticks || []).forEach((v) => ctx.fillText(v + (o.unit || ""), x - 5, Y(v)));
+    if (o.label) { ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillStyle = css("--muted"); ctx.fillText(o.label, x + 4, y + 2); }
+  }
+
+  // ---------- Example 2: D step responses ----------
+  const D_CASES = [
+    { D: 0,   title: "D 0", sub: "No brake: rings like a bell" },
+    { D: 8,   title: "D 8", sub: "Weak brake: overshoots" },
+    { D: 32,  title: "D 32 (default)", sub: "Just right: quick, tiny overshoot" },
+    { D: 120, title: "D 120", sub: "Too much brake: creeps up slowly" },
+  ];
+  const dGrid = document.getElementById("dGrid");
+  D_CASES.forEach((c, i) => {
+    const div = document.createElement("div");
+    div.className = "card mini";
+    div.innerHTML = `<div class="title" style="color:var(--d)">${c.title}</div><canvas id="dC${i}"></canvas><div class="sub">${c.sub}</div>`;
+    dGrid.appendChild(div);
+    c.data = simulate({ P: 16, D: c.D, L: 100, W: 0 }, (t) => (t < 0.15 ? 0 : 20), 1.6);
+  });
+
+  function drawD() {
+    D_CASES.forEach((c, i) => {
+      const { ctx, w, h } = fit(document.getElementById("dC" + i));
+      panel(ctx, { x: 34, y: 6, w: w - 40, h: h - 14 }, {
+        x0: 0, x1: 1.6, y0: -4, y1: 42, ticks: [0, 20, 40], unit: "°",
+        series: [
+          { x: c.data.t, y: c.data.tgt, color: css("--target"), dash: [5, 4] },
+          { x: c.data.t, y: c.data.pos, color: css("--actual"), width: 2.5 },
+        ],
+      });
+    });
+  }
+
+  // ---------- Example 3: torque cap 100 % vs 30 % ----------
+  const CAP_CASES = [
+    { L: 100, title: "Cap 100 % (default, 1000)", sub: "Push stays far below the cap. Position follows the target." },
+    { L: 30,  title: "Cap 30 % (300)", sub: "Lifting needs more than 30 %: SAT (shaded), and the joint falls behind." },
+  ];
+  const capGrid = document.getElementById("capGrid");
+  CAP_CASES.forEach((c, i) => {
+    const div = document.createElement("div");
+    div.className = "card mini";
+    div.innerHTML = `<div class="title" style="color:var(--cap)">${c.title}</div><canvas id="cC${i}" style="height:260px"></canvas><div class="sub">${c.sub}</div>`;
+    capGrid.appendChild(div);
+    c.data = simulate({ P: 16, D: 32, L: c.L, W: 36 }, TARGETS.swing, 6, { warm: 3 });
+  });
+
+  function drawCap() {
+    CAP_CASES.forEach((c, i) => {
+      const { ctx, w, h } = fit(document.getElementById("cC" + i));
+      const top = { x: 40, y: 6, w: w - 46, h: h * 0.52 };
+      const bot = { x: 40, y: h * 0.52 + 22, w: w - 46, h: h * 0.48 - 30 };
+      const bands = { t: c.data.t, flag: c.data.sat };
+      panel(ctx, top, {
+        x0: 0, x1: 6, y0: -42, y1: 28, ticks: [-20, 0, 20], unit: "°", label: "angle", bands,
+        series: [
+          { x: c.data.t, y: c.data.tgt, color: css("--target"), dash: [5, 4] },
+          { x: c.data.t, y: c.data.pos, color: css("--actual"), width: 2.5 },
+        ],
+      });
+      panel(ctx, bot, {
+        x0: 0, x1: 6, y0: 0, y1: 105, ticks: [0, 50, 100], unit: "%", label: "push (load %)", bands,
+        lines: [{ y: c.L, color: css("--cap"), width: 2 }],
+        series: [{ x: c.data.t, y: c.data.load, color: css("--load"), width: 2.5 }],
+      });
+    });
+  }
+
+  // ---------- playground ----------
+  const k = { P: 16, D: 32, L: 100, W: 36 };
+  let mode = "swing", paused = false;
+  let joint = newJoint(-8), simT = 0, last = null, lastR = null;
+  const HIST_S = 6, SAMPLE = 0.02;
+  let hist = [], nextSample = 0;
+
+  const $ = (id) => document.getElementById(id);
+  const sliders = { P: $("sP"), D: $("sD"), L: $("sL"), W: $("sW") };
+  const vals = { P: $("vP"), D: $("vD"), L: $("vL"), W: $("vW") };
+  const pauseBtn = $("pauseBtn"), mCap = $("mCap"), mCap2 = $("mCap2"), nGap = $("nGap"),
+        satLight = $("satLight"), verdict = $("verdict");
+  function showVals() {
+    vals.P.textContent = k.P;
+    vals.D.textContent = k.D;
+    vals.L.textContent = k.L + " %  (" + k.L * 10 + ")";
+    vals.W.textContent = k.W + " %";
+  }
+  Object.keys(sliders).forEach((key) => {
+    sliders[key].value = k[key];
+    sliders[key].addEventListener("input", () => { k[key] = Number(sliders[key].value); showVals(); });
+  });
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+  }
+  document.querySelectorAll("#modeSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.m)));
+  document.querySelectorAll("#presets button").forEach((b) => b.addEventListener("click", () => {
+    ["P", "D", "L", "W"].forEach((key) => { k[key] = Number(b.dataset[key.toLowerCase()]); sliders[key].value = k[key]; });
+    showVals(); setMode(b.dataset.m);
+    document.querySelectorAll("#presets button").forEach((x) => x.classList.toggle("on", x === b));
+  }));
+  pauseBtn.addEventListener("click", () => { paused = !paused; pauseBtn.textContent = paused ? "Resume" : "Pause"; last = null; });
+  showVals(); setMode("swing");
+  document.querySelector("#presets button").classList.add("on");
+
+  const armC = document.getElementById("armCanvas"), trendC = document.getElementById("trendCanvas");
+
+  function drawArm(r, tgt) {
+    const { ctx, w, h } = fit(armC);
+    const px = Math.min(70, w * 0.18), py = h * 0.24, len = Math.min(w - px - 30, h * 0.74, 300);
+    // On screen, joint angle 0 is drawn 35 deg below level (same as the model's gravity).
+    const rad = (a) => -(a - 35) * Math.PI / 180;
+    // pedestal and a "level" guide
+    ctx.fillStyle = css("--soft"); ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+    ctx.fillRect(px - 22, py, 44, h - py - 4); ctx.strokeRect(px - 22, py, 44, h - py - 4);
+    ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + len + 20, py); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = css("--muted"); ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    ctx.fillText("level", px + len + 20, py - 2);
+    // target ghost
+    ctx.strokeStyle = css("--target"); ctx.lineWidth = 4; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + len * Math.cos(rad(tgt)), py + len * Math.sin(rad(tgt))); ctx.stroke();
+    ctx.setLineDash([]);
+    // gap arc
+    const a0 = rad(tgt), a1 = rad(joint.th);
+    ctx.strokeStyle = css("--ink"); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, len * 0.42, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+    // arm
+    const ex = px + len * Math.cos(a1), ey = py + len * Math.sin(a1);
+    ctx.strokeStyle = r && r.sat ? css("--sat") : css("--actual"); ctx.lineWidth = 14; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey); ctx.stroke(); ctx.lineCap = "butt";
+    // weight
+    if (k.W > 0) {
+      const s = 10 + k.W * 0.4;
+      ctx.fillStyle = css("--load"); ctx.fillRect(ex - s / 2, ey + 6, s, s * 0.8);
+    }
+    ctx.fillStyle = css("--ink"); ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fill();
+    // labels
+    ctx.font = "12px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillStyle = css("--target"); ctx.fillText("target " + tgt.toFixed(0) + "°", 8, 8);
+    ctx.fillStyle = css("--actual"); ctx.fillText("position " + joint.th.toFixed(1) + "°", 8, 24);
+  }
+
+  function drawTrend() {
+    const { ctx, w, h } = fit(trendC);
+    if (!hist.length) return;
+    const t1 = hist[hist.length - 1].t, t0 = t1 - HIST_S;
+    const xs = hist.map((p) => p.t);
+    const top = { x: 40, y: 6, w: w - 46, h: h * 0.55 };
+    const bot = { x: 40, y: h * 0.55 + 22, w: w - 46, h: h * 0.45 - 30 };
+    const bands = { t: xs, flag: hist.map((p) => p.sat) };
+    panel(ctx, top, {
+      x0: t0, x1: t1, y0: -60, y1: 35, ticks: [-40, -20, 0, 20], unit: "°", label: "angle", bands,
+      series: [
+        { x: xs, y: hist.map((p) => p.tgt), color: css("--target"), dash: [5, 4] },
+        { x: xs, y: hist.map((p) => p.pos), color: css("--actual"), width: 2.5 },
+      ],
+    });
+    panel(ctx, bot, {
+      x0: t0, x1: t1, y0: 0, y1: 105, ticks: [0, 50, 100], unit: "%", label: "push (load %)", bands,
+      lines: [{ y: k.L, color: css("--cap"), width: 2 }],
+      series: [{ x: xs, y: hist.map((p) => p.load), color: css("--load"), width: 2.5 }],
+    });
+  }
+
+  function bar(fillId, numId, val) {
+    const v = Math.abs(val);
+    document.getElementById(fillId).style.width = Math.min(100, v) + "%";
+    document.getElementById(numId).textContent = v.toFixed(0) + " %" + (v > 100 ? "+" : "");
+  }
+
+  let uiTick = 0;
+  function updateReadouts(r) {
+    bar("mP", "nP", r.push);
+    bar("mD", "nD", r.brake);
+    bar("mW", "nW", r.wanted);
+    bar("mA", "nA", r.actual);
+    const wv = Math.min(100, Math.abs(r.wanted));
+    const cut = document.getElementById("mCut");
+    if (wv > k.L) { cut.style.left = k.L + "%"; cut.style.width = (wv - k.L) + "%"; } else { cut.style.width = "0"; }
+    mCap.style.left = "calc(" + k.L + "% - 1px)"; mCap2.style.left = "calc(" + k.L + "% - 1px)";
+    nGap.textContent = r.gap.toFixed(1) + "°";
+    satLight.classList.toggle("on", r.sat);
+
+    // verdict over the last 3 s
+    const recent = hist.filter((p) => p.t > simT - 3);
+    const satFrac = recent.length ? recent.filter((p) => p.sat).length / recent.length : 0;
+    const maxGap = recent.reduce((m, p) => Math.max(m, Math.abs(p.tgt - p.pos)), 0);
+    const zeta = k.P > 0 ? (KD * k.D + FRICTION) / (2 * Math.sqrt(KP * k.P * J)) : Infinity;
+    let txt, cls = "";
+    if (k.L === 0) { txt = "Cap is 0 %: the motor may not push at all, so the arm falls."; cls = "bad"; }
+    else if (satFrac > 0.05) { txt = `At the cap: SAT ${Math.round(satFrac * 100)} % of the time. The motor is pushing as hard as it's allowed and falls behind. Raise the cap or lower the weight.`; cls = "bad"; }
+    else if (k.P === 0) { txt = "P is 0: no spring, so nothing pulls the arm to the target."; cls = "bad"; }
+    else if (zeta < 0.35) { txt = "Bouncy: not enough brake (D) for this spring (P). Try a jump to see the overshoot. Raise D."; cls = "bad"; }
+    else if (zeta > 1.8) { txt = "Sluggish: too much brake (D). The joint creeps to the target. Lower D."; cls = "bad"; }
+    else if (maxGap > 10) { txt = `Soft / slow: the gap reaches ${maxGap.toFixed(0)}° but the push is under the cap. Raise P.`; cls = "bad"; }
+    else { txt = `Fine: biggest gap ${maxGap.toFixed(1)}°, no SAT.`; cls = "ok"; }
+    verdict.textContent = txt; verdict.className = "verdict " + cls;
+  }
+
+  function frame(now) {
+    if (!paused) {
+      const dt = last === null ? 0.016 : Math.min(0.05, (now - last) / 1000);
+      const n = Math.round(dt / DT);
+      for (let i = 0; i < n; i++) {
+        const tgt = TARGETS[mode](simT);
+        lastR = stepJoint(joint, k, tgt);
+        lastR.tgt = tgt;
+        simT += DT;
+        if (simT >= nextSample) {
+          hist.push({ t: simT, tgt, pos: joint.th, load: Math.abs(lastR.actual), sat: lastR.sat });
+          nextSample += SAMPLE;
+        }
+      }
+      while (hist.length && hist[0].t < simT - HIST_S) hist.shift();
+    }
+    last = now;
+    if (lastR) {
+      drawArm(lastR, lastR.tgt);
+      drawTrend();
+      if ((uiTick++ % 6) === 0) updateReadouts(lastR);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function redrawStatic() { drawD(); drawCap(); }
+  window.addEventListener("resize", redrawStatic);
+  try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redrawStatic); } catch (e) {}
+  redrawStatic();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading the SO101 Joint Table</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: one reading column (~68ch) with full-width figures; servo-datasheet feel:
+   condensed technical headings, mono for every number, blue = measured position, orange = target, red = saturation. */
+:root {
+  --bg: #F3F5F7;
+  --surface: #FFFFFF;
+  --ink: #17202A;
+  --muted: #5B6774;
+  --line: #D3DAE1;
+  --acc: #1C64AD;      /* measured position */
+  --tgt: #BF6A17;      /* target */
+  --sat: #C2392F;      /* saturation / danger */
+  --ok: #2B7A4B;
+  --zone: #E2ECF6;
+  --zone-bad: #F5DCD8;
+  --on-acc: #FFFFFF;
+  --code-bg: #EBEFF3;
+  --f-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1318; --surface: #151C24; --ink: #E1E7ED; --muted: #94A2B0; --line: #2A3541;
+    --acc: #69ADEF; --tgt: #EFA154; --sat: #F2736A; --ok: #5EC489;
+    --zone: #1A293A; --zone-bad: #3B201F; --on-acc: #0E1318; --code-bg: #1C2530;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1318; --surface: #151C24; --ink: #E1E7ED; --muted: #94A2B0; --line: #2A3541;
+  --acc: #69ADEF; --tgt: #EFA154; --sat: #F2736A; --ok: #5EC489;
+  --zone: #1A293A; --zone-bad: #3B201F; --on-acc: #0E1318; --code-bg: #1C2530;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--f-body); }
+.page { max-width: 980px; margin: 0 auto; padding: 40px 20px 72px; display: grid; gap: 56px; }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.1; margin: 0; }
+h1 { font-size: clamp(2.3rem, 6vw, 3.4rem); font-weight: 700; letter-spacing: 0.005em; }
+h2 { font-size: 2rem; font-weight: 600; }
+h3 { font-size: 1.45rem; font-weight: 600; }
+p { margin: 0; }
+.stack { display: grid; gap: 14px; }
+.eyebrow { font: 500 0.78rem/1 var(--f-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.lede { font-size: 1.12rem; color: var(--ink); }
+code, .mono { font-family: var(--f-mono); font-size: 0.88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+a { color: var(--acc); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.c-pos { color: var(--acc); font-weight: 600; }
+.c-tgt { color: var(--tgt); font-weight: 600; }
+.c-sat { color: var(--sat); font-weight: 600; }
+.c-ok { color: var(--ok); font-weight: 600; }
+.muted { color: var(--muted); }
+
+/* the terminal table */
+.term { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
+.term table { border-collapse: collapse; font: 0.86rem/1.5 var(--f-mono); font-variant-numeric: tabular-nums; width: 100%; min-width: 760px; }
+.term caption { text-align: left; padding: 12px 16px 4px; color: var(--muted); font-size: 0.8rem; }
+.term th, .term td { padding: 4px 12px; text-align: right; white-space: nowrap; }
+.term th:first-child, .term td:first-child { text-align: left; }
+.term thead th { border-bottom: 1px solid var(--line); font-weight: 500; }
+.term thead a { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--muted); }
+.term thead a:hover { color: var(--acc); }
+.term th.h-pos a { color: var(--acc); border-color: var(--acc); }
+.term th.h-tgt a { color: var(--tgt); border-color: var(--tgt); }
+.term tr.hot td { background: var(--zone-bad); }
+.term td.sat { color: var(--sat); font-weight: 500; }
+.term .tag { font-size: 0.72rem; color: var(--muted); display: block; font-weight: 400; }
+.hint { font-size: 0.85rem; color: var(--muted); padding: 6px 16px 12px; }
+
+/* purpose grid */
+.why { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.why article { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.why h3 { font-size: 1.25rem; }
+.why p { font-size: 0.95rem; }
+
+/* figures */
+figure { margin: 0; display: grid; gap: 10px; }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; min-width: 600px; }
+.fig.small svg { min-width: 300px; max-width: 360px; margin: 0 auto; }
+figcaption { font-size: 0.9rem; color: var(--muted); max-width: 75ch; }
+svg text { fill: var(--ink); font-family: var(--f-body); font-size: 12px; }
+svg .t-muted { fill: var(--muted); }
+svg .t-small { font-size: 11px; }
+svg .t-mono { font-family: var(--f-mono); font-size: 11px; }
+svg .t-head { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.1em; fill: var(--muted); }
+svg .t-bold { font-weight: 600; }
+svg .t-acc { fill: var(--acc); }
+svg .t-tgt { fill: var(--tgt); }
+svg .t-sat { fill: var(--sat); }
+svg .t-on { fill: var(--on-acc); }
+svg .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+svg .ln { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+svg .ln-acc { stroke: var(--acc); stroke-width: 2; fill: none; }
+svg .ln-tgt { stroke: var(--tgt); stroke-width: 2; fill: none; }
+svg .ln-sat { stroke: var(--sat); stroke-width: 2; fill: none; }
+svg .ln-grid { stroke: var(--line); stroke-width: 1; fill: none; }
+svg .dash { stroke-dasharray: 5 4; }
+svg .f-acc { fill: var(--acc); }
+svg .f-tgt { fill: var(--tgt); }
+svg .f-sat { fill: var(--sat); }
+svg .f-muted { fill: var(--muted); }
+svg .f-zone { fill: var(--zone); }
+svg .f-bad { fill: var(--zone-bad); }
+svg .f-surface { fill: var(--surface); }
+svg .f-line { fill: var(--line); }
+
+/* column sections */
+.col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; padding-top: 28px; border-top: 1px solid var(--line); }
+.col > * { min-width: 0; }
+.col .label { font: 500 0.8rem/1 var(--f-mono); color: var(--muted); }
+.pair { display: grid; gap: 12px; }
+.pair div { display: grid; gap: 2px; }
+.pair dt { font: 600 0.74rem/1.3 var(--f-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.pair dd { margin: 0; font-size: 0.97rem; }
+dl { margin: 0; }
+@media (max-width: 760px) { .col { grid-template-columns: 1fr; } }
+
+/* stats under the chart */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stat { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; display: grid; gap: 2px; }
+.stat b { font: 600 1.25rem/1.2 var(--f-mono); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.85rem; color: var(--muted); }
+.stat.bad { border-color: var(--sat); }
+.stat.bad b { color: var(--sat); }
+.legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.88rem; }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }
+
+/* reference table */
+.ref { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.ref table { border-collapse: collapse; width: 100%; min-width: 820px; font-size: 0.9rem; }
+.ref th, .ref td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ref thead th { font: 600 0.74rem/1.3 var(--f-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.ref tbody tr:last-child td { border-bottom: 0; }
+.ref td:first-child { font-family: var(--f-mono); white-space: nowrap; }
+
+.gaps { display: grid; gap: 10px; padding-left: 1.2em; margin: 0; }
+footer { font-size: 0.85rem; color: var(--muted); display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 18px; }
+footer ul { margin: 0; padding-left: 1.2em; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+</head>
+<body>
+<main class="page">
+
+<header class="stack prose">
+  <p class="eyebrow">SO-ARM101 · Isaac Sim 6.2 · learner guide</p>
+  <h1>Reading the SO101 joint table</h1>
+  <p class="lede">The joint table that <code>print_joints()</code> prints looks like a wall of numbers.
+  Every column is something you can point to on the real arm: a sensor, a motor command or a physical limit.
+  This page explains what each column means on the robot, and why watching them matters.</p>
+</header>
+
+<section class="stack">
+  <div class="term">
+    <table>
+      <caption>Output from the test run, 5.3 s into the swing (env 0, step 160 of 600). Click a column name to read about it.</caption>
+      <thead>
+        <tr>
+          <th>joint</th>
+          <th class="h-pos"><a href="#position">pos rad</a></th>
+          <th class="h-pos"><a href="#position">deg</a></th>
+          <th class="h-tgt"><a href="#target">target</a></th>
+          <th><a href="#error">error</a></th>
+          <th><a href="#velocity">vel</a></th>
+          <th><a href="#torque">torque</a></th>
+          <th><a href="#limits">limits</a></th>
+          <th><a href="#sat">flag</a></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>shoulder_pan<span class="tag">turns the whole arm left/right</span></td><td>+0.000</td><td>+0.0</td><td>+0.000</td><td>-0.000</td><td>-0.00</td><td>-0.02</td><td>[-1.73, +1.73]</td><td></td></tr>
+        <tr class="hot"><td>shoulder_lift<span class="tag">tilts the upper arm forward/back</span></td><td>+0.064</td><td>+3.7</td><td>-0.520</td><td>-0.584</td><td>-1.42</td><td class="sat">-1.90</td><td>[-1.57, +1.57]</td><td class="sat">SAT</td></tr>
+        <tr><td>elbow_flex<span class="tag">bends the elbow</span></td><td>-0.023</td><td>-1.3</td><td>+0.000</td><td>+0.023</td><td>+0.05</td><td>+0.64</td><td>[-1.52, +1.52]</td><td></td></tr>
+        <tr><td>wrist_flex<span class="tag">tilts the wrist up/down</span></td><td>+1.565</td><td>+89.7</td><td>+1.570</td><td>+0.005</td><td>+0.01</td><td>+0.03</td><td>[-1.49, +1.49]</td><td></td></tr>
+        <tr><td>wrist_roll<span class="tag">rotates the gripper</span></td><td>-0.000</td><td>-0.0</td><td>+0.000</td><td>+0.000</td><td>+0.00</td><td>-0.00</td><td>[-2.46, +2.56]</td><td></td></tr>
+        <tr><td>gripper<span class="tag">opens/closes the jaw</span></td><td>-0.020</td><td>-1.1</td><td>+0.000</td><td>+0.020</td><td>+0.06</td><td>-0.00</td><td>[-0.08, +1.65]</td><td></td></tr>
+      </tbody>
+    </table>
+    <p class="hint">Each row is one joint, and each joint is driven by one Feetech STS3215 servo motor on the real arm.
+    The highlighted row is the one in trouble: its motor is pushing as hard as it can (<span class="c-sat">SAT</span>).</p>
+  </div>
+</section>
+
+<section class="stack">
+  <div class="stack prose">
+    <p class="eyebrow">Purpose</p>
+    <h2>Why watch the joints at all?</h2>
+    <p>A program or a trained policy only says where each joint <em>should</em> go.
+    The monitor tells you what the joints <em>actually</em> did and how hard the motors had to work.
+    Comparing the two is how you find problems before they reach the real robot.</p>
+  </div>
+  <div class="why">
+    <article>
+      <h3>Check the motion is possible</h3>
+      <p>A command is a request, and a 1.9 N·m hobby servo can refuse it.
+      If <span class="c-pos">position</span> doesn't follow <span class="c-tgt">target</span>, the motion is too fast,
+      too far or too heavy for the hardware, or the controller is tuned badly.</p>
+    </article>
+    <article>
+      <h3>Protect the real servos</h3>
+      <p>A joint stuck at <span class="c-sat">SAT</span> in the sim is a stalled servo on your desk.
+      It draws high current, heats up and can trip its overload protection.
+      Finding this in the sim costs nothing.</p>
+    </article>
+    <article>
+      <h3>Debug learning</h3>
+      <p>RL and imitation-learning policies output joint targets.
+      If the joints lag behind, the policy learns on a robot that never does what it asked,
+      and rewards or demos stop making sense.</p>
+    </article>
+    <article>
+      <h3>Close the sim-to-real gap</h3>
+      <p>The real servo reports the same quantities: position, speed, load.
+      Log both, compare them, and you learn whether the sim's motor model matches your arm.</p>
+    </article>
+  </div>
+</section>
+
+<section class="stack">
+  <div class="stack prose">
+    <p class="eyebrow">Software ↔ hardware</p>
+    <h2>Same loop, two worlds</h2>
+    <p>Each joint runs a control loop. Something decides a target. A controller compares it with the measured position and drives the motor.
+    The motor turns the joint, and a sensor measures the result.
+    Isaac Sim runs a model of this loop. The SO101 runs the real thing inside each servo. The table columns are the signals on the arrows.</p>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 894 310" role="img" aria-label="Control loop for one joint, in Isaac Sim and on the real SO101. In both, a program sends a target to a controller, the controller sends torque to the joint, a sensor reads position and velocity, and that measurement feeds back to the controller.">
+        <defs>
+          <marker id="lp-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-muted"/></marker>
+          <marker id="lp-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-tgt"/></marker>
+          <marker id="lp-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-acc"/></marker>
+        </defs>
+        <!-- column headers -->
+        <text class="t-head" x="119" y="16" text-anchor="middle">DECIDES THE MOTION</text>
+        <text class="t-head" x="349" y="16" text-anchor="middle">CONTROLLER</text>
+        <text class="t-head" x="579" y="16" text-anchor="middle">JOINT</text>
+        <text class="t-head" x="809" y="16" text-anchor="middle">SENSOR</text>
+        <!-- lane labels -->
+        <text class="t-head" transform="translate(20,69) rotate(-90)" text-anchor="middle">ISAAC SIM</text>
+        <text class="t-head" transform="translate(20,229) rotate(-90)" text-anchor="middle">REAL SO101</text>
+
+        <!-- sim row -->
+        <rect class="box" x="44" y="30" width="150" height="78" rx="5"/>
+        <text class="t-bold" x="119" y="54" text-anchor="middle">Program or policy</text>
+        <text class="t-mono t-muted" x="119" y="72" text-anchor="middle">arm_forward_back.py</text>
+        <text class="t-small t-muted" x="119" y="90" text-anchor="middle">sets joint targets</text>
+
+        <rect class="box" x="274" y="30" width="150" height="78" rx="5"/>
+        <text class="t-bold" x="349" y="54" text-anchor="middle">PD drive (PhysX)</text>
+        <text class="t-small t-muted" x="349" y="72" text-anchor="middle">stiffness 170, damping 65</text>
+        <text class="t-small t-muted" x="349" y="90" text-anchor="middle">max 1.9 N·m</text>
+
+        <rect class="box" x="504" y="30" width="150" height="78" rx="5"/>
+        <text class="t-bold" x="579" y="54" text-anchor="middle">Simulated joint</text>
+        <text class="t-small t-muted" x="579" y="72" text-anchor="middle">link mass + gravity</text>
+        <text class="t-small t-muted" x="579" y="90" text-anchor="middle">speed cap 1.5 rad/s</text>
+
+        <rect class="box" x="734" y="30" width="150" height="78" rx="5"/>
+        <text class="t-bold" x="809" y="54" text-anchor="middle">lab.read()</text>
+        <text class="t-small t-muted" x="809" y="72" text-anchor="middle">exact pos, vel, torque</text>
+        <text class="t-small t-muted" x="809" y="90" text-anchor="middle">printed in the table</text>
+
+        <line class="ln-tgt" x1="196" y1="69" x2="270" y2="69" marker-end="url(#lp-t)"/>
+        <text class="t-mono t-tgt" x="234" y="61" text-anchor="middle">target</text>
+        <line class="ln" x1="426" y1="69" x2="500" y2="69" marker-end="url(#lp-a)"/>
+        <text class="t-mono" x="464" y="61" text-anchor="middle">torque</text>
+        <line class="ln-acc" x1="656" y1="69" x2="730" y2="69" marker-end="url(#lp-p)"/>
+        <text class="t-mono t-acc" x="694" y="61" text-anchor="middle">pos · vel</text>
+        <path class="ln-acc dash" d="M809,108 V124 H349 V112" marker-end="url(#lp-p)"/>
+        <text class="t-small t-muted" x="579" y="140" text-anchor="middle">feedback: the controller acts on error = target − pos</text>
+
+        <!-- real row -->
+        <rect class="box" x="44" y="190" width="150" height="78" rx="5"/>
+        <text class="t-bold" x="119" y="214" text-anchor="middle">LeRobot or policy</text>
+        <text class="t-small t-muted" x="119" y="232" text-anchor="middle">runs on your PC</text>
+        <text class="t-mono t-muted" x="119" y="250" text-anchor="middle">Goal_Position</text>
+
+        <rect class="box" x="274" y="190" width="150" height="78" rx="5"/>
+        <text class="t-bold" x="349" y="214" text-anchor="middle">STS3215 controller</text>
+        <text class="t-small t-muted" x="349" y="232" text-anchor="middle">P / D coefficients</text>
+        <text class="t-small t-muted" x="349" y="250" text-anchor="middle">stall ≈ 1.9 N·m at 7.4 V</text>
+
+        <rect class="box" x="504" y="190" width="150" height="78" rx="5"/>
+        <text class="t-bold" x="579" y="214" text-anchor="middle">Motor + 1:345 gears</text>
+        <text class="t-small t-muted" x="579" y="232" text-anchor="middle">3D-printed arm link</text>
+        <text class="t-small t-muted" x="579" y="250" text-anchor="middle">gravity, friction, heat</text>
+
+        <rect class="box" x="734" y="190" width="150" height="78" rx="5"/>
+        <text class="t-bold" x="809" y="214" text-anchor="middle">Magnetic encoder</text>
+        <text class="t-small t-muted" x="809" y="232" text-anchor="middle">4096 steps per turn</text>
+        <text class="t-mono t-muted" x="809" y="250" text-anchor="middle">Present_Position</text>
+
+        <line class="ln-tgt" x1="196" y1="229" x2="270" y2="229" marker-end="url(#lp-t)"/>
+        <text class="t-mono t-tgt" x="234" y="221" text-anchor="middle">target</text>
+        <line class="ln" x1="426" y1="229" x2="500" y2="229" marker-end="url(#lp-a)"/>
+        <text class="t-mono" x="464" y="221" text-anchor="middle">torque</text>
+        <line class="ln-acc" x1="656" y1="229" x2="730" y2="229" marker-end="url(#lp-p)"/>
+        <text class="t-mono t-acc" x="694" y="221" text-anchor="middle">pos · vel</text>
+        <path class="ln-acc dash" d="M809,268 V284 H349 V272" marker-end="url(#lp-p)"/>
+        <text class="t-small t-muted" x="579" y="300" text-anchor="middle">same feedback, computed inside the servo</text>
+      </svg>
+    </div>
+    <figcaption>The two rows line up column by column. The sim's PD drive plays the part of the servo's built-in controller,
+    and its 1.9 N·m limit is the rated stall torque of the standard 7.4 V STS3215 (19.5 kg·cm).
+    The arrow labels are the table's columns.</figcaption>
+  </figure>
+</section>
+
+<section class="stack">
+  <div class="stack prose">
+    <p class="eyebrow">Column by column</p>
+    <h2>What each number means on the arm</h2>
+  </div>
+
+  <!-- POSITION / TARGET / ERROR -->
+  <div class="col" id="position">
+    <div class="stack">
+      <p class="label">pos rad · deg</p>
+      <h3>Position: where the joint is</h3>
+      <dl class="pair">
+        <div><dt>In the sim</dt><dd><code>lab.read()["pos"]</code>, the joint angle in radians. The table also shows it in degrees.</dd></div>
+        <div><dt>On the real arm</dt><dd>A magnetic encoder inside the servo reads the angle as one of <b>4096 steps per turn</b>
+          (0.088° per step) and reports it in the <code>Present_Position</code> register. LeRobot converts steps to degrees using your calibration.</dd></div>
+        <div><dt>Units</dt><dd>1 rad = 57.3°. A full turn is 2π = 6.28 rad. 0.064 rad is 3.7°, or about 42 encoder steps.</dd></div>
+        <div><dt>Watch for</dt><dd>Position should follow target. Joints that weren't commanded to move should stay still.</dd></div>
+      </dl>
+    </div>
+    <figure>
+      <div class="fig small">
+        <svg viewBox="0 0 300 170" role="img" aria-label="Joint dial for shoulder_lift: the target needle is at minus 30 degrees, the actual needle is at plus 3.7 degrees, and the arc between them is the 33 degree error.">
+          <defs>
+            <marker id="dl-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="f-tgt"/></marker>
+            <marker id="dl-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="f-acc"/></marker>
+          </defs>
+          <path class="ln-grid" d="M30,150 A120,120 0 0 1 270,150"/>
+          <line class="ln-grid" x1="30" y1="150" x2="270" y2="150"/>
+          <!-- ticks every 45 deg -->
+          <line class="ln" x1="30" y1="150" x2="40" y2="150"/>
+          <line class="ln" x1="65.1" y1="65.1" x2="72.2" y2="72.2"/>
+          <line class="ln" x1="150" y1="30" x2="150" y2="40"/>
+          <line class="ln" x1="234.9" y1="65.1" x2="227.8" y2="72.2"/>
+          <line class="ln" x1="270" y1="150" x2="260" y2="150"/>
+          <text class="t-mono t-muted" x="26" y="146" text-anchor="end">−90°</text>
+          <text class="t-mono t-muted" x="56" y="58" text-anchor="end">−45°</text>
+          <text class="t-mono t-muted" x="150" y="22" text-anchor="middle">0°</text>
+          <text class="t-mono t-muted" x="244" y="58" text-anchor="start">+45°</text>
+          <text class="t-mono t-muted" x="274" y="146" text-anchor="start">+90°</text>
+          <!-- error arc -->
+          <path class="ln-sat" d="M115.2,89.3 A70,70 0 0 1 154.5,80.1"/>
+          <text class="t-small t-sat" x="150" y="112" text-anchor="middle">error 0.58 rad (33°)</text>
+          <!-- needles -->
+          <line class="ln-tgt" x1="150" y1="150" x2="97.8" y2="58.9" marker-end="url(#dl-t)"/>
+          <line class="ln-acc" x1="150" y1="150" x2="156.7" y2="45.2" marker-end="url(#dl-p)"/>
+          <circle cx="150" cy="150" r="5" class="f-muted"/>
+          <text class="t-small t-tgt" x="60" y="132" text-anchor="middle">target −0.52</text>
+          <text class="t-small t-acc" x="226" y="132" text-anchor="middle">actual +0.06</text>
+        </svg>
+      </div>
+      <figcaption>shoulder_lift at the moment of the table. The motor was told to go back to −30°, but the arm is still at +3.7°.</figcaption>
+    </figure>
+  </div>
+
+  <div class="col" id="target">
+    <div class="stack">
+      <p class="label">target</p>
+      <h3>Target: where the joint is told to go</h3>
+      <dl class="pair">
+        <div><dt>In the sim</dt><dd><code>lab.read()["target"]</code>. The program sets it with <code>lab.set_targets()</code>:
+          target = default pose + the program's command. A new target is set every control step, 30 times per second.</dd></div>
+        <div><dt>On the real arm</dt><dd>The <code>Goal_Position</code> register. LeRobot writes a new goal to every servo each control cycle
+          (30 per second by default when recording). The servo then works on its own to reach it.</dd></div>
+        <div><dt>Watch for</dt><dd>Targets should change smoothly and stay inside the limits. A target that jumps is a jerk for the gears.</dd></div>
+      </dl>
+    </div>
+    <div class="stack" id="error">
+      <p class="label">error</p>
+      <h3>Error: how far behind the joint is</h3>
+      <dl class="pair">
+        <div><dt>In the sim</dt><dd>Not stored anywhere. The table computes target − pos.</dd></div>
+        <div><dt>On the real arm</dt><dd>Computed inside the servo as <code>Goal_Position</code> − <code>Present_Position</code>.
+          The servo's controller turns this error into motor effort: bigger error, harder push.
+          The sim's <em>stiffness</em> (170 for shoulder_lift) plays the same role as the servo's <code>P_Coefficient</code>.</dd></div>
+        <div><dt>Watch for</dt><dd>Under about 0.05 rad (3°) is good tracking.
+          A large error that doesn't shrink means the motor can't do what is asked. Check torque next.</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <!-- VELOCITY -->
+  <div class="col" id="velocity">
+    <div class="stack">
+      <p class="label">vel rad/s</p>
+      <h3>Velocity: how fast the joint turns</h3>
+      <dl class="pair">
+        <div><dt>In the sim</dt><dd><code>lab.read()["vel"]</code>, in radians per second.
+          The SO101 config caps every joint at <b>1.5 rad/s</b> (86° per second).</dd></div>
+        <div><dt>On the real arm</dt><dd>The <code>Present_Velocity</code> register, measured from how fast the encoder count changes.
+          The top speed of the real servo is set by its motor, its 1:345 gearbox and the supply voltage.</dd></div>
+        <div><dt>Watch for</dt><dd>A velocity sitting at the cap means the motion asks for more speed than the joint has.
+          The test's sine wave needs 1.88 rad/s at its steepest point, so the joint falls behind there however strong the motor is.</dd></div>
+      </dl>
+    </div>
+    <figure>
+      <div class="fig">
+        <svg viewBox="0 0 680 112" role="img" aria-label="Speed gauge from 0 to 2 radians per second. Measured speed 1.42, sim cap 1.5, and the sine wave needs 1.88 at its peak, which is beyond the cap.">
+          <rect class="f-bad" x="490" y="44" width="150" height="32"/>
+          <rect class="f-zone" x="40" y="44" width="450" height="32"/>
+          <rect class="f-acc" x="40" y="44" width="426" height="32"/>
+          <text class="t-small t-on t-bold" x="456" y="64" text-anchor="end">measured 1.42</text>
+          <line class="ln dash" x1="490" y1="32" x2="490" y2="86"/>
+          <text class="t-small" x="490" y="24" text-anchor="middle">sim cap 1.5</text>
+          <line class="ln-sat" x1="605.5" y1="36" x2="605.5" y2="84"/>
+          <text class="t-small t-sat" x="605.5" y="24" text-anchor="middle">sine needs 1.88</text>
+          <text class="t-small t-sat" x="565" y="64" text-anchor="middle">out of reach</text>
+          <text class="t-mono t-muted" x="40" y="102" text-anchor="start">0</text>
+          <text class="t-mono t-muted" x="190" y="102" text-anchor="middle">0.5</text>
+          <text class="t-mono t-muted" x="340" y="102" text-anchor="middle">1.0</text>
+          <text class="t-mono t-muted" x="490" y="102" text-anchor="middle">1.5</text>
+          <text class="t-mono t-muted" x="640" y="102" text-anchor="end">2.0 rad/s</text>
+        </svg>
+      </div>
+      <figcaption>shoulder_lift speed in the table (1.42 rad/s) is close to the 1.5 rad/s cap. The command needs more speed than the cap allows.</figcaption>
+    </figure>
+  </div>
+
+  <!-- TORQUE + SAT -->
+  <div class="col" id="torque">
+    <div class="stack">
+      <p class="label">torque N·m</p>
+      <h3>Torque: how hard the motor pushes</h3>
+      <dl class="pair">
+        <div><dt>In the sim</dt><dd><code>lab.read()["torque"]</code>, in newton-metres: the PD drive's torque (stiffness × error − damping × speed), capped at the motor's maximum:
+          <b>1.9 N·m</b> for the five arm joints, 2.5 N·m for the gripper. The sign shows the direction.</dd></div>
+        <div><dt>On the real arm</dt><dd>The <code>Present_Load</code> register (a percentage of the servo's maximum) and <code>Present_Current</code>.
+          Torque comes from motor current, so high load means high current and heat.
+          The standard 7.4 V STS3215 has a <b>stall torque</b> of 19.5 kg·cm, which is 1.9 N·m: the most it can push with the shaft held still. Its <b>rated</b> torque for continuous work is only 5 kg·cm (about 0.5 N·m). The 12 V version stalls at about 2.9 N·m.</dd></div>
+        <div><dt>Feel for the number</dt><dd>Torque = force × distance. 1.9 N·m is holding 0.65 kg at the end of a 30 cm stick.
+          The SO101 parts beyond the shoulder weigh about 0.39 kg, with their centre about 12 cm out,
+          so holding the arm still takes only <b>0.46 N·m</b>, a quarter of the motor.</dd></div>
+      </dl>
+    </div>
+    <figure>
+      <div class="fig">
+        <svg viewBox="0 0 680 226" role="img" aria-label="Lever diagram: the arm beyond the shoulder, 0.39 kilograms with its centre 0.12 metres out, needs 3.8 newtons times 0.12 metres, about 0.46 newton-metres, a quarter of the 1.9 maximum. Yet the monitor shows the full 1.9, marked SAT.">
+          <defs>
+            <marker id="tq-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="f-muted"/></marker>
+            <marker id="tq-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="f-sat"/></marker>
+          </defs>
+          <!-- distance -->
+          <line class="ln" x1="80" y1="84" x2="240" y2="84"/>
+          <line class="ln" x1="80" y1="78" x2="80" y2="90"/>
+          <line class="ln" x1="240" y1="78" x2="240" y2="90"/>
+          <text class="t-mono" x="160" y="76" text-anchor="middle">0.12 m</text>
+          <!-- arm -->
+          <rect class="f-line" x="80" y="104" width="230" height="12" rx="3"/>
+          <line class="ln" x1="240" y1="116" x2="240" y2="132"/>
+          <rect class="f-muted" x="212" y="132" width="56" height="38" rx="3"/>
+          <text class="t-small t-on t-bold" x="240" y="156" text-anchor="middle">0.39 kg</text>
+          <line class="ln-sat" x1="240" y1="174" x2="240" y2="208" marker-end="url(#tq-s)"/>
+          <text class="t-small t-sat" x="252" y="202">gravity 3.8 N</text>
+          <!-- servo -->
+          <circle class="f-acc" cx="80" cy="110" r="24"/>
+          <text class="t-small t-on t-bold" x="80" y="114" text-anchor="middle">servo</text>
+          <path class="ln" d="M47,92 A38,38 0 0 0 47,128" marker-end="url(#tq-a)"/>
+          <text class="t-small t-muted" x="10" y="70">motor torque</text>
+          <!-- equation -->
+          <text class="t-mono" x="450" y="40">torque = force × distance</text>
+          <text class="t-mono" x="450" y="60">3.8 N × 0.12 m ≈ 0.46 N·m</text>
+          <text class="t-small t-muted" x="450" y="80">= 24% of the 1.9 N·m maximum</text>
+          <!-- comparison bars -->
+          <text class="t-small t-muted" x="450" y="112">shoulder at rest (N·m)</text>
+          <text class="t-small" x="450" y="135">gravity needs</text>
+          <rect class="f-zone" x="540" y="124" width="100" height="14"/>
+          <rect class="f-acc" x="540" y="124" width="24.2" height="14"/>
+          <text class="t-mono" x="646" y="135">0.46</text>
+          <text class="t-small" x="450" y="165">monitor shows</text>
+          <rect class="f-sat" x="540" y="154" width="100" height="14"/>
+          <text class="t-mono t-sat" x="646" y="165">SAT</text>
+          <text class="t-mono t-muted" x="540" y="186" text-anchor="start">0</text>
+          <text class="t-mono t-muted" x="640" y="186" text-anchor="end">1.9</text>
+        </svg>
+      </div>
+      <figcaption>Gravity needs only a quarter of the motor, yet the monitor shows the shoulder at its limit even when the arm is still.
+      The extra torque comes from the drive's damping setting, explained under SAT below.</figcaption>
+    </figure>
+  </div>
+
+  <div class="col" id="sat">
+    <div class="stack">
+      <p class="label">SAT</p>
+      <h3>SAT: the motor is at its limit</h3>
+      <dl class="pair">
+        <div><dt>In the sim</dt><dd>The monitor prints <code>SAT</code> when |torque| is at 98% or more of the maximum.
+          At that point the controller wants to push harder but can't, so the error grows.</dd></div>
+        <div><dt>On the real arm</dt><dd>The servo is stalled or close to it. Current is high, the motor gets hot (<code>Present_Temperature</code>),
+          and the servo may cut its own torque to protect itself (<code>Protection_Current</code>, <code>Overload_Torque</code>).
+          You may hear it buzz or feel the joint go limp.</dd></div>
+        <div><dt>Why it matters more on hardware</dt><dd>The sim's 1.9 N·m limit is the servo's stall torque, its absolute peak. The real servo can only keep up about a quarter of that (0.5 N·m) without overheating. A joint at SAT in the sim is far past what the real servo can sustain.</dd></div>
+        <div><dt>SAT without a weak motor</dt><dd>The drive asks for stiffness × error + damping × speed.
+          The speed part brakes the joint. shoulder_lift has damping 65, so above 1.9 ÷ 65 = 0.03 rad/s the braking alone
+          is more than the motor's 1.9 N·m, and the joint shows SAT whenever it moves.
+          Even at rest PhysX reports a small leftover speed on this joint (about −0.22 rad/s), which damping 65 turns into 14 N·m of braking.
+          A stronger motor doesn't help here. A lower damping does.</dd></div>
+        <div><dt>Watch for</dt><dd>A brief SAT when a motion starts or reverses is normal. SAT for most of a motion is not.
+          First compare the torque with what gravity needs. If gravity needs much less, look at the drive's damping.
+          Otherwise make the motion slower or smaller.</dd></div>
+      </dl>
+    </div>
+    <div class="stack" id="limits">
+      <p class="label">limits</p>
+      <h3>Limits: how far the joint may turn</h3>
+      <dl class="pair">
+        <div><dt>In the sim</dt><dd><code>lab.soft_limits</code>. The robot model (URDF) defines the hard limits.
+          The lab shrinks them to 90% (<code>SOFT_JOINT_POS_LIMIT_FACTOR = 0.9</code>, as Isaac Lab does) as a safety margin for learning.</dd></div>
+        <div><dt>On the real arm</dt><dd>The printed parts have mechanical stops, and the servos store <code>Min_Position_Limit</code> and
+          <code>Max_Position_Limit</code>, which LeRobot sets when you calibrate. The servo refuses goals outside them.</dd></div>
+        <div><dt>Watch for</dt><dd>A position near a limit means the joint may hit a stop or the arm may hit itself.
+          The wrist below rests outside its soft limit because of the robot's default pose.</dd></div>
+      </dl>
+    </div>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 680 130" role="img" aria-label="wrist_flex range: hard limits plus or minus 1.66 radians, soft limits plus or minus 1.49 at 90 percent, and the default pose of 1.57 sits between the soft and hard limit.">
+        <text class="t-bold" x="40" y="22">wrist_flex</text>
+        <rect class="f-bad" x="63.7" y="44" width="552.6" height="26" rx="3"/>
+        <rect class="f-zone" x="91.3" y="44" width="497.4" height="26"/>
+        <line class="ln" x1="340" y1="40" x2="340" y2="74"/>
+        <line class="ln-acc" x1="601.7" y1="34" x2="601.7" y2="80"/>
+        <text class="t-small t-acc" x="610" y="22" text-anchor="end">default pose 1.57 rad (90°)</text>
+        <text class="t-small t-muted" x="340" y="62" text-anchor="middle">allowed range (soft limits)</text>
+        <text class="t-mono t-muted" x="91.3" y="94" text-anchor="start">soft −1.49</text>
+        <text class="t-mono t-muted" x="340" y="94" text-anchor="middle">0</text>
+        <text class="t-mono t-muted" x="588.7" y="94" text-anchor="end">soft +1.49</text>
+        <text class="t-mono t-sat" x="63.7" y="114" text-anchor="start">hard −1.66 (−95°)</text>
+        <text class="t-mono t-sat" x="616.3" y="114" text-anchor="end">hard +1.66 (+95°)</text>
+      </svg>
+    </div>
+    <figcaption>The soft limits sit at 90% of the hard ones. The wrist's default pose (1.57 rad) is inside the hard limit but past the soft one,
+    which is why the monitor window shows its limit bar red even at rest. It isn't pressing on anything: there are still 5° to the hard stop.
+    In Isaac Lab's learning tasks it has one side effect: each episode reset clips the wrist to the soft limit or below, so every episode starts with the motor driving the wrist back up to 1.57.</figcaption>
+  </figure>
+</section>
+
+<section class="stack" id="pd">
+  <div class="stack prose">
+    <p class="eyebrow">How a joint is driven</p>
+    <h2>Stiffness and damping</h2>
+    <p>Each joint's motor is driven by a PD controller. Every physics step it adds two parts and caps the sum at the motor's maximum.
+    The <b>stiffness</b> part is a spring that pulls the joint toward its target. The <b>damping</b> part is a brake that resists motion.
+    When the sum is bigger than the cap, the monitor shows <span class="c-sat">SAT</span>.</p>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 720 210" role="img" aria-label="PD drive: a spring from the target pulls with stiffness times error, a damper brakes with damping times speed; their sum is capped at 1.9 newton-metres and drives the joint.">
+        <defs>
+          <marker id="pd-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="f-muted"/></marker>
+        </defs>
+        <!-- target -->
+        <line class="ln-tgt dash" x1="60" y1="30" x2="60" y2="170"/>
+        <text class="t-small t-tgt" x="60" y="22" text-anchor="middle">target</text>
+        <!-- spring -->
+        <path class="ln" d="M60,60 H110 L117.5,50 L132.5,70 L147.5,50 L162.5,70 L177.5,50 L192.5,70 L207.5,50 L222.5,70 L237.5,50 L252.5,70 L260,60 H300"/>
+        <text class="t-mono" x="185" y="36" text-anchor="middle">stiffness × (target − position)</text>
+        <text class="t-small t-muted" x="185" y="92" text-anchor="middle">spring: pulls toward the target</text>
+        <!-- damper -->
+        <line class="ln" x1="60" y1="140" x2="150" y2="140"/>
+        <path class="ln" d="M232,124 H150 V156 H232"/>
+        <line class="ln" x1="205" y1="129" x2="205" y2="151"/>
+        <line class="ln" x1="205" y1="140" x2="300" y2="140"/>
+        <text class="t-mono" x="185" y="180" text-anchor="middle">damping × speed</text>
+        <text class="t-small t-muted" x="185" y="198" text-anchor="middle">brake: resists any motion</text>
+        <!-- join, sum, cap, joint -->
+        <line class="ln" x1="300" y1="60" x2="300" y2="140"/>
+        <line class="ln" x1="300" y1="100" x2="356" y2="100" marker-end="url(#pd-a)"/>
+        <circle class="f-surface ln" cx="372" cy="100" r="14"/>
+        <text class="t-bold" x="372" y="105" text-anchor="middle">+</text>
+        <line class="ln" x1="386" y1="100" x2="426" y2="100" marker-end="url(#pd-a)"/>
+        <rect class="box" x="430" y="76" width="110" height="48" rx="5"/>
+        <text class="t-bold" x="485" y="97" text-anchor="middle">cap</text>
+        <text class="t-mono t-sat" x="485" y="114" text-anchor="middle">±1.9 N·m</text>
+        <line class="ln" x1="540" y1="100" x2="586" y2="100" marker-end="url(#pd-a)"/>
+        <text class="t-small t-muted" x="563" y="92" text-anchor="middle">torque</text>
+        <rect class="f-acc" x="590" y="76" width="110" height="48" rx="5"/>
+        <text class="t-bold t-on" x="645" y="105" text-anchor="middle">joint</text>
+      </svg>
+    </div>
+    <figcaption>Stiffness and damping are set per joint in the robot config. For shoulder_lift: stiffness 170, damping 65.</figcaption>
+  </figure>
+
+  <div class="ref">
+    <table>
+      <thead><tr><th>Setting</th><th>Higher</th><th>Lower</th></tr></thead>
+      <tbody>
+        <tr><td>stiffness</td><td>Follows the target tightly, sags less under load, reaches the cap with a smaller error</td><td>Softer and gentler, sags more, follows loosely</td></tr>
+        <tr><td>damping</td><td>Smooth, no overshoot, but sluggish, and uses up motor torque just to move</td><td>Faster response, but can overshoot and oscillate</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure>
+    <div class="legend">
+      <span><i style="border-color: var(--sat)"></i>damping 1: overshoots and rings</span>
+      <span><i style="border-color: var(--ok)"></i>damping 4: about right</span>
+      <span><i style="border-color: var(--acc)"></i>damping 65: no overshoot, very slow</span>
+    </div>
+    <div class="fig">
+      <svg viewBox="0 0 680 250" role="img" aria-label="Model of a joint stepping 0.3 radians with stiffness 170. Damping 1 overshoots to 0.52 and oscillates. Damping 4 reaches the target in 0.08 seconds with a small overshoot. Damping 65 creeps up and needs 0.88 seconds to get 90 percent of the way.">
+        <text class="t-small t-muted" x="56" y="16">joint angle (rad), target steps from 0 to 0.3 at time 0</text>
+        <line class="ln-grid" x1="56" y1="47.3" x2="660" y2="47.3"/>
+        <line class="ln-tgt dash" x1="56" y1="116.4" x2="660" y2="116.4"/>
+        <line class="ln-grid" x1="56" y1="220" x2="660" y2="220"/>
+        <text class="t-mono t-muted" x="48" y="51" text-anchor="end">0.5</text>
+        <text class="t-mono t-tgt" x="48" y="120" text-anchor="end">0.3</text>
+        <text class="t-mono t-muted" x="48" y="224" text-anchor="end">0</text>
+        <polyline class="ln-sat" points="56.0,220.0 60.0,218.3 64.1,213.3 68.1,205.0 72.1,193.4 76.1,178.6 80.2,160.4 84.2,139.0 88.2,115.7 92.2,95.2 96.3,77.9 100.3,63.9 104.3,53.3 108.3,45.9 112.4,41.8 116.4,40.9 120.4,43.4 124.5,49.1 128.5,58.1 132.5,70.4 136.5,86.0 140.6,104.8 144.6,123.6 148.6,139.1 152.6,151.3 156.7,160.2 160.7,165.9 164.7,168.3 168.7,167.4 172.8,163.2 176.8,155.7 180.8,144.9 184.9,130.9 188.9,115.2 192.9,102.4 196.9,92.9 201.0,86.6 205.0,83.7 209.0,84.0 213.0,87.6 217.1,94.5 221.1,104.7 225.1,116.7 229.1,126.0 233.2,131.9 237.2,134.6 241.2,134.1 245.3,130.2 249.3,123.1 253.3,114.9 257.3,109.8 261.4,107.9 265.4,109.3 269.4,113.6 273.4,118.0 277.5,119.6 281.5,118.5 285.5,116.5 289.5,115.2 293.6,115.2 297.6,115.9 301.6,116.6 305.7,116.9 309.7,116.7 313.7,116.4 317.7,116.2 321.8,116.2 325.8,116.3 329.8,116.4 333.8,116.5 337.9,116.4 341.9,116.4 345.9,116.3 349.9,116.3 354.0,116.3 358.0,116.4 362.0,116.4 366.1,116.4 370.1,116.4 374.1,116.4 378.1,116.4 382.2,116.4 386.2,116.4 390.2,116.4 394.2,116.4 398.3,116.4 402.3,116.4 406.3,116.4 410.3,116.4 414.4,116.4 418.4,116.4 422.4,116.4 426.5,116.4 430.5,116.4 434.5,116.4 438.5,116.4 442.6,116.4 446.6,116.4 450.6,116.4 454.6,116.4 458.7,116.4 462.7,116.4 466.7,116.4 470.7,116.4 474.8,116.4 478.8,116.4 482.8,116.4 486.9,116.4 490.9,116.4 494.9,116.4 498.9,116.4 503.0,116.4 507.0,116.4 511.0,116.4 515.0,116.4 519.1,116.4 523.1,116.4 527.1,116.4 531.1,116.4 535.2,116.4 539.2,116.4 543.2,116.4 547.3,116.4 551.3,116.4 555.3,116.4 559.3,116.4 563.4,116.4 567.4,116.4 571.4,116.4 575.4,116.4 579.5,116.4 583.5,116.4 587.5,116.4 591.5,116.4 595.6,116.4 599.6,116.4 603.6,116.4 607.7,116.4 611.7,116.4 615.7,116.4 619.7,116.4 623.8,116.4 627.8,116.4 631.8,116.4 635.8,116.4 639.9,116.4 643.9,116.4 647.9,116.4 651.9,116.4 656.0,116.4 660.0,116.4"/>
+        <polyline class="ln" style="stroke: var(--ok); stroke-width: 2.5" points="56.0,220.0 60.0,218.3 64.1,213.3 68.1,205.0 72.1,193.4 76.1,178.6 80.2,160.5 84.2,142.7 88.2,128.2 92.2,116.9 96.3,109.0 100.3,104.3 104.3,102.9 108.3,104.8 112.4,108.8 116.4,111.9 120.4,113.8 124.5,115.0 128.5,115.6 132.5,115.9 136.5,116.1 140.6,116.2 144.6,116.3 148.6,116.3 152.6,116.3 156.7,116.4 160.7,116.4 164.7,116.4 168.7,116.4 172.8,116.4 176.8,116.4 180.8,116.4 184.9,116.4 188.9,116.4 192.9,116.4 196.9,116.4 201.0,116.4 205.0,116.4 209.0,116.4 213.0,116.4 217.1,116.4 221.1,116.4 225.1,116.4 229.1,116.4 233.2,116.4 237.2,116.4 241.2,116.4 245.3,116.4 249.3,116.4 253.3,116.4 257.3,116.4 261.4,116.4 265.4,116.4 269.4,116.4 273.4,116.4 277.5,116.4 281.5,116.4 285.5,116.4 289.5,116.4 293.6,116.4 297.6,116.4 301.6,116.4 305.7,116.4 309.7,116.4 313.7,116.4 317.7,116.4 321.8,116.4 325.8,116.4 329.8,116.4 333.8,116.4 337.9,116.4 341.9,116.4 345.9,116.4 349.9,116.4 354.0,116.4 358.0,116.4 362.0,116.4 366.1,116.4 370.1,116.4 374.1,116.4 378.1,116.4 382.2,116.4 386.2,116.4 390.2,116.4 394.2,116.4 398.3,116.4 402.3,116.4 406.3,116.4 410.3,116.4 414.4,116.4 418.4,116.4 422.4,116.4 426.5,116.4 430.5,116.4 434.5,116.4 438.5,116.4 442.6,116.4 446.6,116.4 450.6,116.4 454.6,116.4 458.7,116.4 462.7,116.4 466.7,116.4 470.7,116.4 474.8,116.4 478.8,116.4 482.8,116.4 486.9,116.4 490.9,116.4 494.9,116.4 498.9,116.4 503.0,116.4 507.0,116.4 511.0,116.4 515.0,116.4 519.1,116.4 523.1,116.4 527.1,116.4 531.1,116.4 535.2,116.4 539.2,116.4 543.2,116.4 547.3,116.4 551.3,116.4 555.3,116.4 559.3,116.4 563.4,116.4 567.4,116.4 571.4,116.4 575.4,116.4 579.5,116.4 583.5,116.4 587.5,116.4 591.5,116.4 595.6,116.4 599.6,116.4 603.6,116.4 607.7,116.4 611.7,116.4 615.7,116.4 619.7,116.4 623.8,116.4 627.8,116.4 631.8,116.4 635.8,116.4 639.9,116.4 643.9,116.4 647.9,116.4 651.9,116.4 656.0,116.4 660.0,116.4"/>
+        <polyline class="ln-acc" style="stroke-width: 2.5" points="56.0,220.0 60.0,218.3 64.1,215.7 68.1,213.1 72.1,210.7 76.1,208.2 80.2,205.8 84.2,203.5 88.2,201.3 92.2,199.1 96.3,197.0 100.3,194.9 104.3,192.8 108.3,190.9 112.4,188.9 116.4,187.1 120.4,185.2 124.5,183.5 128.5,181.7 132.5,180.1 136.5,178.4 140.6,176.8 144.6,175.2 148.6,173.7 152.6,172.2 156.7,170.8 160.7,169.4 164.7,168.0 168.7,166.7 172.8,165.4 176.8,164.1 180.8,162.9 184.9,161.7 188.9,160.5 192.9,159.4 196.9,158.3 201.0,157.2 205.0,156.1 209.0,155.1 213.0,154.1 217.1,153.1 221.1,152.2 225.1,151.3 229.1,150.4 233.2,149.5 237.2,148.6 241.2,147.8 245.3,147.0 249.3,146.2 253.3,145.4 257.3,144.7 261.4,143.9 265.4,143.2 269.4,142.5 273.4,141.9 277.5,141.2 281.5,140.6 285.5,139.9 289.5,139.3 293.6,138.7 297.6,138.2 301.6,137.6 305.7,137.0 309.7,136.5 313.7,136.0 317.7,135.5 321.8,135.0 325.8,134.5 329.8,134.0 333.8,133.6 337.9,133.1 341.9,132.7 345.9,132.3 349.9,131.9 354.0,131.5 358.0,131.1 362.0,130.7 366.1,130.3 370.1,130.0 374.1,129.6 378.1,129.3 382.2,128.9 386.2,128.6 390.2,128.3 394.2,128.0 398.3,127.7 402.3,127.4 406.3,127.1 410.3,126.8 414.4,126.6 418.4,126.3 422.4,126.0 426.5,125.8 430.5,125.6 434.5,125.3 438.5,125.1 442.6,124.9 446.6,124.6 450.6,124.4 454.6,124.2 458.7,124.0 462.7,123.8 466.7,123.6 470.7,123.4 474.8,123.3 478.8,123.1 482.8,122.9 486.9,122.7 490.9,122.6 494.9,122.4 498.9,122.3 503.0,122.1 507.0,122.0 511.0,121.8 515.0,121.7 519.1,121.5 523.1,121.4 527.1,121.3 531.1,121.1 535.2,121.0 539.2,120.9 543.2,120.8 547.3,120.7 551.3,120.6 555.3,120.4 559.3,120.3 563.4,120.2 567.4,120.1 571.4,120.0 575.4,119.9 579.5,119.9 583.5,119.8 587.5,119.7 591.5,119.6 595.6,119.5 599.6,119.4 603.6,119.3 607.7,119.3 611.7,119.2 615.7,119.1 619.7,119.1 623.8,119.0 627.8,118.9 631.8,118.8 635.8,118.8 639.9,118.7 643.9,118.7 647.9,118.6 651.9,118.5 656.0,118.5 660.0,118.4"/>
+        <text class="t-mono t-muted" x="56" y="240" text-anchor="middle">0</text>
+        <text class="t-mono t-muted" x="257.3" y="240" text-anchor="middle">0.5</text>
+        <text class="t-mono t-muted" x="458.7" y="240" text-anchor="middle">1.0</text>
+        <text class="t-mono t-muted" x="660" y="240" text-anchor="end">1.5 s</text>
+      </svg>
+    </div>
+    <figcaption>A simple model of one joint (stiffness 170, torque cap 1.9 N·m, inertia 0.02 kg·m², no gravity), not a sim recording.
+    The "about right" value, called critical damping, is 2 × √(stiffness × inertia) ≈ 3.7 here.</figcaption>
+  </figure>
+  <div class="stats">
+    <div class="stat bad"><b>+0.22 rad</b><span>overshoot at damping 1</span></div>
+    <div class="stat"><b>0.08 s</b><span>to 90% of the step at damping 4</span></div>
+    <div class="stat bad"><b>0.88 s</b><span>to 90% at damping 65 (11× slower)</span></div>
+  </div>
+  <div class="stack prose">
+    <p>Two rules of thumb. The response delay is about damping ÷ stiffness: 0.33 s for the gripper (20 ÷ 60), 0.38 s for the shoulder (65 ÷ 170).
+    And the damping part alone can use up the motor: damping × speed reaches 1.9 N·m at only 0.03 rad/s for the shoulder.
+    The worked example below shows what that does to the swing test.</p>
+    <p>On the real SO101, the STS3215 runs the same kind of controller inside itself. <code>P_Coefficient</code> plays the role of stiffness
+    and <code>D_Coefficient</code> the role of damping, in the servo's own units. Tuning the sim's values until its joint logs match logs from the real arm
+    is how you make the sim behave like your robot.</p>
+  </div>
+</section>
+
+<section class="stack">
+  <div class="stack prose">
+    <p class="eyebrow">Worked example</p>
+    <h2>The swing test, joint by joint</h2>
+    <p>This is shoulder_lift during the first 6 seconds of the real test run, from the CSV the program saves.
+    The dashed line marks the moment the table above was printed.</p>
+  </div>
+  <figure>
+    <div class="legend">
+      <span><i style="border-color: var(--tgt); border-top-style: dashed"></i>target (what the program asked for)</span>
+      <span><i style="border-color: var(--acc)"></i>position (what the joint did)</span>
+      <span><i style="border-color: var(--sat)"></i>torque</span>
+    </div>
+    <div class="fig">
+      <svg viewBox="0 0 720 360" role="img" aria-label="Chart of shoulder_lift over 6 seconds. The target swings between plus and minus 0.6 radians. The measured position lags behind and only reaches between minus 0.26 and plus 0.49. Torque stays at minus 1.9 newton-metres almost the whole time.">
+        <text class="t-small t-muted" x="56" y="14">shoulder_lift angle (rad)</text>
+        <text class="t-small t-muted" x="624" y="14" text-anchor="end">table printed here (step 160)</text>
+        <line class="ln-grid" x1="56" y1="36.3" x2="700" y2="36.3"/>
+        <line class="ln-grid" x1="56" y1="110" x2="700" y2="110"/>
+        <line class="ln-grid" x1="56" y1="183.7" x2="700" y2="183.7"/>
+        <text class="t-mono t-muted" x="48" y="40" text-anchor="end">+0.6</text>
+        <text class="t-mono t-muted" x="48" y="114" text-anchor="end">0</text>
+        <text class="t-mono t-muted" x="48" y="187" text-anchor="end">−0.6</text>
+        <polyline class="ln-tgt dash" points="56.0,110.0 59.6,102.3 63.2,94.7 66.7,87.2 70.3,80.0 73.9,73.1 77.5,66.7 81.0,60.7 84.6,55.2 88.2,50.4 91.8,46.2 95.4,42.7 98.9,39.9 102.5,37.9 106.1,36.7 109.7,36.3 113.2,36.7 116.8,37.9 120.4,39.9 124.0,42.7 127.6,46.2 131.1,50.4 134.7,55.2 138.3,60.7 141.9,66.7 145.4,73.1 149.0,80.0 152.6,87.2 156.2,94.7 159.8,102.3 163.3,110.0 166.9,117.7 170.5,125.3 174.1,132.8 177.6,140.0 181.2,146.9 184.8,153.3 188.4,159.3 192.0,164.8 195.5,169.6 199.1,173.8 202.7,177.3 206.3,180.1 209.8,182.1 213.4,183.3 217.0,183.7 220.6,183.3 224.2,182.1 227.7,180.1 231.3,177.3 234.9,173.8 238.5,169.6 242.0,164.8 245.6,159.3 249.2,153.3 252.8,146.9 256.4,140.0 259.9,132.8 263.5,125.3 267.1,117.7 270.7,110.0 274.2,102.3 277.8,94.7 281.4,87.2 285.0,80.0 288.6,73.1 292.1,66.7 295.7,60.7 299.3,55.2 302.9,50.4 306.4,46.2 310.0,42.7 313.6,39.9 317.2,37.9 320.8,36.7 324.3,36.3 327.9,36.7 331.5,37.9 335.1,39.9 338.6,42.7 342.2,46.2 345.8,50.4 349.4,55.2 353.0,60.7 356.5,66.7 360.1,73.1 363.7,80.0 367.3,87.2 370.8,94.7 374.4,102.3 378.0,110.0 381.6,117.7 385.2,125.3 388.7,132.8 392.3,140.0 395.9,146.9 399.5,153.3 403.0,159.3 406.6,164.8 410.2,169.6 413.8,173.8 417.4,177.3 420.9,180.1 424.5,182.1 428.1,183.3 431.7,183.7 435.2,183.3 438.8,182.1 442.4,180.1 446.0,177.3 449.6,173.8 453.1,169.6 456.7,164.8 460.3,159.3 463.9,153.3 467.4,146.9 471.0,140.0 474.6,132.8 478.2,125.3 481.8,117.7 485.3,110.0 488.9,102.3 492.5,94.7 496.1,87.2 499.6,80.0 503.2,73.1 506.8,66.7 510.4,60.7 514.0,55.2 517.5,50.4 521.1,46.2 524.7,42.7 528.3,39.9 531.8,37.9 535.4,36.7 539.0,36.3 542.6,36.7 546.2,37.9 549.7,39.9 553.3,42.7 556.9,46.2 560.5,50.4 564.0,55.2 567.6,60.7 571.2,66.7 574.8,73.1 578.4,80.0 581.9,87.2 585.5,94.7 589.1,102.3 592.7,110.0 596.2,117.7 599.8,125.3 603.4,132.8 607.0,140.0 610.6,146.9 614.1,153.3 617.7,159.3 621.3,164.8 624.9,169.6 628.4,173.8 632.0,177.3 635.6,180.1 639.2,182.1 642.8,183.3 646.3,183.7 649.9,183.3 653.5,182.1 657.1,180.1 660.6,177.3 664.2,173.8 667.8,169.6 671.4,164.8 675.0,159.3 678.5,153.3 682.1,146.9 685.7,140.0 689.3,132.8 692.8,125.3 696.4,117.7 700.0,110.0"/>
+        <polyline class="ln-acc" style="stroke-width: 2.5" points="56.0,108.7 59.6,107.0 63.2,104.7 66.7,102.0 70.3,98.9 73.9,95.5 77.5,91.8 81.0,88.0 84.6,83.9 88.2,79.9 91.8,75.8 95.4,71.7 98.9,67.7 102.5,63.9 106.1,60.4 109.7,57.1 113.2,54.2 116.8,52.8 120.4,51.6 124.0,50.0 127.6,49.0 131.1,48.0 134.7,47.4 138.3,47.2 141.9,47.6 145.4,48.3 149.0,49.6 152.6,51.4 156.2,53.6 159.8,56.3 163.3,59.4 166.9,62.9 170.5,66.8 174.1,70.9 177.6,75.3 181.2,79.9 184.8,84.6 188.4,89.4 192.0,94.2 195.5,98.9 199.1,103.7 202.7,108.5 206.3,113.2 209.8,117.7 213.4,121.9 217.0,125.9 220.6,129.5 224.2,132.7 227.7,135.5 231.3,137.8 234.9,139.7 238.5,141.0 242.0,141.9 245.6,142.2 249.2,142.1 252.8,141.3 256.4,140.1 259.9,138.4 263.5,136.2 267.1,133.5 270.7,130.4 274.2,126.9 277.8,123.0 281.4,118.8 285.0,114.4 288.6,109.7 292.1,104.9 295.7,100.0 299.3,95.0 302.9,90.0 306.4,85.0 310.0,80.2 313.6,75.6 317.2,71.1 320.8,66.9 324.3,63.1 327.9,59.6 331.5,56.4 335.1,53.8 338.6,52.4 342.2,51.5 345.8,50.4 349.4,49.8 353.0,49.5 356.5,49.6 360.1,50.2 363.7,51.4 367.3,53.0 370.8,55.1 374.4,57.7 378.0,60.7 381.6,64.1 385.2,67.8 388.7,71.9 392.3,76.2 395.9,80.7 399.5,85.4 403.0,90.2 406.6,94.9 410.2,99.7 413.8,104.5 417.4,109.2 420.9,113.9 424.5,118.3 428.1,122.5 431.7,126.4 435.2,129.9 438.8,133.1 442.4,135.9 446.0,138.2 449.6,140.0 453.1,141.4 456.7,142.2 460.3,142.5 463.9,142.3 467.4,141.6 471.0,140.3 474.6,138.6 478.2,136.4 481.8,133.7 485.3,130.5 488.9,127.0 492.5,123.2 496.1,119.0 499.6,114.5 503.2,109.8 506.8,105.0 510.4,100.1 514.0,95.1 517.5,90.1 521.1,85.1 524.7,80.3 528.3,75.6 531.8,71.2 535.4,67.0 539.0,63.1 542.6,59.6 546.2,56.5 549.7,53.8 553.3,52.4 556.9,51.5 560.5,50.5 564.0,49.8 567.6,49.5 571.2,49.7 574.8,50.3 578.4,51.4 581.9,53.0 585.5,55.1 589.1,57.7 592.7,60.7 596.2,64.1 599.8,67.8 603.4,71.9 607.0,76.2 610.6,80.7 614.1,85.4 617.7,90.2 621.3,94.9 624.9,99.7 628.4,104.5 632.0,109.3 635.6,113.9 639.2,118.3 642.8,122.5 646.3,126.4 649.9,129.9 653.5,133.1 657.1,135.9 660.6,138.2 664.2,140.0 667.8,141.4 671.4,142.2 675.0,142.5 678.5,142.3 682.1,141.6 685.7,140.3 689.3,138.6 692.8,136.4 696.4,133.7 700.0,130.5"/>
+
+        <text class="t-small t-muted" x="56" y="240">torque (N·m)</text>
+        <line class="ln-grid" x1="56" y1="252" x2="700" y2="252"/>
+        <line class="ln-grid" x1="56" y1="290" x2="700" y2="290"/>
+        <line class="ln-grid" x1="56" y1="328" x2="700" y2="328"/>
+        <text class="t-mono t-muted" x="48" y="256" text-anchor="end">+1.9</text>
+        <text class="t-mono t-muted" x="48" y="294" text-anchor="end">0</text>
+        <text class="t-mono t-muted" x="48" y="332" text-anchor="end">−1.9</text>
+        <polyline class="ln-sat" points="56.0,328.0 59.6,328.0 63.2,328.0 66.7,328.0 70.3,328.0 73.9,328.0 77.5,328.0 81.0,328.0 84.6,328.0 88.2,328.0 91.8,328.0 95.4,328.0 98.9,328.0 102.5,328.0 106.1,328.0 109.7,328.0 113.2,328.0 116.8,252.0 120.4,252.0 124.0,294.7 127.6,252.0 131.1,328.0 134.7,328.0 138.3,328.0 141.9,328.0 145.4,328.0 149.0,328.0 152.6,328.0 156.2,328.0 159.8,328.0 163.3,328.0 166.9,328.0 170.5,328.0 174.1,328.0 177.6,328.0 181.2,328.0 184.8,328.0 188.4,328.0 192.0,328.0 195.5,328.0 199.1,328.0 202.7,328.0 206.3,328.0 209.8,328.0 213.4,328.0 217.0,328.0 220.6,328.0 224.2,328.0 227.7,328.0 231.3,328.0 234.9,328.0 238.5,328.0 242.0,328.0 245.6,328.0 249.2,328.0 252.8,328.0 256.4,328.0 259.9,328.0 263.5,328.0 267.1,328.0 270.7,328.0 274.2,328.0 277.8,328.0 281.4,328.0 285.0,328.0 288.6,328.0 292.1,328.0 295.7,328.0 299.3,328.0 302.9,328.0 306.4,328.0 310.0,328.0 313.6,328.0 317.2,328.0 320.8,328.0 324.3,328.0 327.9,328.0 331.5,328.0 335.1,328.0 338.6,252.0 342.2,252.0 345.8,311.7 349.4,298.0 353.0,328.0 356.5,328.0 360.1,328.0 363.7,328.0 367.3,328.0 370.8,328.0 374.4,328.0 378.0,328.0 381.6,328.0 385.2,328.0 388.7,328.0 392.3,328.0 395.9,328.0 399.5,328.0 403.0,328.0 406.6,328.0 410.2,328.0 413.8,328.0 417.4,328.0 420.9,328.0 424.5,328.0 428.1,328.0 431.7,328.0 435.2,328.0 438.8,328.0 442.4,328.0 446.0,328.0 449.6,328.0 453.1,328.0 456.7,328.0 460.3,328.0 463.9,328.0 467.4,328.0 471.0,328.0 474.6,328.0 478.2,328.0 481.8,328.0 485.3,328.0 488.9,328.0 492.5,328.0 496.1,328.0 499.6,328.0 503.2,328.0 506.8,328.0 510.4,328.0 514.0,328.0 517.5,328.0 521.1,328.0 524.7,328.0 528.3,328.0 531.8,328.0 535.4,328.0 539.0,328.0 542.6,328.0 546.2,328.0 549.7,328.0 553.3,252.0 556.9,252.0 560.5,304.8 564.0,295.9 567.6,328.0 571.2,328.0 574.8,328.0 578.4,328.0 581.9,328.0 585.5,328.0 589.1,328.0 592.7,328.0 596.2,328.0 599.8,328.0 603.4,328.0 607.0,328.0 610.6,328.0 614.1,328.0 617.7,328.0 621.3,328.0 624.9,328.0 628.4,328.0 632.0,328.0 635.6,328.0 639.2,328.0 642.8,328.0 646.3,328.0 649.9,328.0 653.5,328.0 657.1,328.0 660.6,328.0 664.2,328.0 667.8,328.0 671.4,328.0 675.0,328.0 678.5,328.0 682.1,328.0 685.7,328.0 689.3,328.0 692.8,328.0 696.4,328.0 700.0,328.0"/>
+        <text class="t-small t-sat" x="560" y="320" text-anchor="end">stuck at the −1.9 N·m limit (SAT)</text>
+
+        <line class="ln dash" x1="628.4" y1="20" x2="628.4" y2="334"/>
+        <text class="t-mono t-muted" x="56" y="352" text-anchor="middle">0</text>
+        <text class="t-mono t-muted" x="163.3" y="352" text-anchor="middle">1</text>
+        <text class="t-mono t-muted" x="270.7" y="352" text-anchor="middle">2</text>
+        <text class="t-mono t-muted" x="378" y="352" text-anchor="middle">3</text>
+        <text class="t-mono t-muted" x="485.3" y="352" text-anchor="middle">4</text>
+        <text class="t-mono t-muted" x="592.7" y="352" text-anchor="middle">5</text>
+        <text class="t-mono t-muted" x="700" y="352" text-anchor="end">6 s</text>
+      </svg>
+    </div>
+    <figcaption>The blue line never catches the orange one, and the torque line sits at the limit almost the whole time.
+    Gravity makes the swing lopsided: forward (with gravity) the joint gets to +0.49, back (against gravity) only to −0.26.
+    But gravity isn't what uses up the motor. Holding the arm takes only 0.46 N·m.</figcaption>
+  </figure>
+  <div class="stats">
+    <div class="stat"><b>±0.60 rad</b><span>commanded swing</span></div>
+    <div class="stat bad"><b>−0.26 … +0.49</b><span>actually reached (rad)</span></div>
+    <div class="stat bad"><b>0.58 rad</b><span>largest error (33°)</span></div>
+    <div class="stat bad"><b>97%</b><span>of steps with torque at the limit</span></div>
+    <div class="stat bad"><b>1.88 &gt; 1.5</b><span>speed needed vs speed cap (rad/s)</span></div>
+  </div>
+  <div class="stack prose">
+    <h3>Finding settings that work</h3>
+    <p>The sweep tool (<code>lab_1a\tool\sweep_joint.py</code>) ran the swing at every amplitude and period below and measured the last cycle of each.
+    With the robot's current drive settings (stiffness 170, damping 65), <b>no combination clears SAT</b>, not even holding still.
+    With the shoulder's damping lowered to 10 for the test, small and medium swings track cleanly.</p>
+  </div>
+  <div class="ref">
+    <table>
+      <thead><tr><th>Amplitude · period</th><th>Damping 65 (current)</th><th>Damping 10</th></tr></thead>
+      <tbody>
+        <tr><td>hold still</td><td class="c-sat">100% SAT · error 0.14</td><td class="c-ok">0% SAT · error 0.02</td></tr>
+        <tr><td>0.2 rad · 2 s</td><td class="c-sat">100% SAT · error 0.29</td><td class="c-ok">2% SAT · error 0.05</td></tr>
+        <tr><td>0.4 rad · 3 s</td><td class="c-sat">100% SAT · error 0.38</td><td class="c-ok">3% SAT · error 0.06</td></tr>
+        <tr><td>0.6 rad · 2 s (the test)</td><td class="c-sat">98% SAT · error 0.58</td><td class="c-sat">62% SAT · error 0.39</td></tr>
+        <tr><td>0.6 rad · 6 s</td><td class="c-sat">75% SAT · error 0.35</td><td>11% SAT · error 0.05</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="prose">The verdict: the shoulder servo is strong enough. The sim's damping setting makes it look weak.
+  Damping comes from the SO101 robot config that the training tasks use too, so change it there only on purpose, test it with the sweep, and retrain afterwards.
+  The full tables are in the lab guide, <code>lab_1a\lab1a_arm_movement_sim.docx</code> (Step 7).</p>
+</section>
+
+<section class="stack">
+  <div class="stack prose">
+    <p class="eyebrow">Cheat sheet</p>
+    <h2>Quick reference</h2>
+  </div>
+  <div class="ref">
+    <table>
+      <thead><tr><th>Column</th><th>In the sim (lab.read())</th><th>On the SO101 servo (STS3215)</th><th>Unit</th><th>Healthy</th></tr></thead>
+      <tbody>
+        <tr><td>pos / deg</td><td><code>pos</code></td><td><code>Present_Position</code>, magnetic encoder, 4096 steps/turn</td><td>rad, °</td><td>Follows target</td></tr>
+        <tr><td>target</td><td><code>target</code> = default + command</td><td><code>Goal_Position</code>, written each control cycle</td><td>rad</td><td>Smooth, inside limits</td></tr>
+        <tr><td>error</td><td>target − pos</td><td>Goal − Present, used by the servo's P/D controller</td><td>rad</td><td>Under ~0.05 rad (3°)</td></tr>
+        <tr><td>vel</td><td><code>vel</code>, capped at 1.5 rad/s</td><td><code>Present_Velocity</code></td><td>rad/s</td><td>Below the cap</td></tr>
+        <tr><td>torque</td><td><code>torque</code>, max 1.9 (gripper 2.5)</td><td><code>Present_Load</code> (% of max), <code>Present_Current</code></td><td>N·m</td><td>Well below the max</td></tr>
+        <tr><td>SAT</td><td>|torque| ≥ 98% of max</td><td>Stall: high current, heat, overload cut-out</td><td>flag</td><td>Rare and brief</td></tr>
+        <tr><td>limits</td><td><code>lab.soft_limits</code> = URDF × 0.9</td><td><code>Min/Max_Position_Limit</code> + mechanical stops</td><td>rad</td><td>Clear of both ends</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="stack prose">
+  <p class="eyebrow">Limits of the sim</p>
+  <h2>What the sim doesn't show</h2>
+  <p>The sim models the motor's strength, speed and limits. Some things only the real arm can tell you, so keep an eye on them when you move to hardware:</p>
+  <ul class="gaps">
+    <li><b>Heat.</b> A real servo working above its rated 0.5 N·m warms up and gets weaker. The sim motor can hold its full 1.9 N·m forever. Read <code>Present_Temperature</code> on the real arm.</li>
+    <li><b>Supply voltage.</b> The 7.4 V servo is weaker and slower on a 5–6 V supply. Read <code>Present_Voltage</code>.</li>
+    <li><b>Gearbox friction and backlash.</b> The 1:345 gearbox resists being turned backwards, which helps a real servo hold still. The sim has no joint friction,
+      so a real arm may hold still more easily than the sim suggests.</li>
+    <li><b>Encoder steps.</b> Sim positions are exact. Real ones move in 0.088° steps and depend on how well you calibrated.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>Data: the charts and the example table come from Lab 1's Isaac Sim 5.1 reference run <span class="mono">arm_forward_back_20261008_002353.csv</span> (damping 65).
+  The Isaac Sim 6.2 scene of Lab 1a gives the same picture (reached −0.27 … +0.49 rad, 97% SAT, max error 0.59 rad); the sweep table above was re-measured in Isaac Sim 6.2.
+  Sim parameters from <span class="mono">lab_1a\tool\so101_robot_cfg.py</span> (copied from <span class="mono">isaac_so_arm101/robots/trs_so101/so_arm101.py</span>) and the SO101 URDF.</p>
+  <ul>
+    <li><a href="https://github.com/TheRobotStudio/SO-ARM100">TheRobotStudio SO-ARM100/101 repository</a> (servo models and 7.4 V / 12 V options)</li>
+    <li><a href="https://github.com/huggingface/lerobot/blob/main/src/lerobot/motors/feetech/tables.py">LeRobot Feetech control table</a> (register names, 4096-step resolution)</li>
+    <li><a href="https://openelab.com/products/feetech-sts3215-c001-servo-7">Feetech STS3215-C001 product page</a> (follower servo: 345:1 gears, 19.5 kg·cm stall, 5 kg·cm rated, 0.088° encoder steps)</li>
+  </ul>
+</footer>
+
+</main>
+</body>
+</html>
